@@ -18,6 +18,7 @@ import {
 } from './helpers/db.js';
 
 const DB1_MIGRATION = '20261215193950_db1_organization_access';
+const DB2_MIGRATION = '20261215230000_db2_catalog_warehouse';
 
 const EXPECTED_PERMISSION_CODES = [
   'audit.read',
@@ -25,12 +26,16 @@ const EXPECTED_PERMISSION_CODES = [
   'departments.read',
   'organization.manage_settings',
   'organization.read',
+  'products.manage',
+  'products.read',
   'roles.manage',
   'roles.read',
   'sites.manage',
   'sites.read',
   'users.manage',
   'users.read',
+  'warehouses.manage',
+  'warehouses.read',
 ];
 
 describe('DB-1 schema, catalog and relational integrity (integration)', () => {
@@ -56,6 +61,8 @@ describe('DB-1 schema, catalog and relational integrity (integration)', () => {
     });
 
     it('creates all DB-1 tables alongside the Prisma migrations table', async () => {
+      // DB-2 adds its eight catalog/warehouse tables to the same application
+      // table set (asserted in detail by the DB-2 specs).
       const applicationTables = [
         'AppUser',
         'AuditLog',
@@ -64,10 +71,18 @@ describe('DB-1 schema, catalog and relational integrity (integration)', () => {
         'OrganizationSettings',
         'Permission',
         'PlatformAdmin',
+        'Product',
+        'ProductCategory',
+        'ProductLot',
+        'ProductSerial',
         'Role',
         'RolePermission',
         'Site',
+        'StorageLocation',
+        'UnitOfMeasure',
         'UserRole',
+        'Warehouse',
+        'WarehouseZone',
       ];
 
       // The owner sees the migration metadata table plus every DB-1 table.
@@ -102,14 +117,15 @@ describe('DB-1 schema, catalog and relational integrity (integration)', () => {
       }>(
         `SELECT migration_name, finished_at, rolled_back_at
          FROM "_prisma_migrations"
-         WHERE migration_name IN ('20261215000000_db0_baseline', $1)
+         WHERE migration_name IN ('20261215000000_db0_baseline', $1, $2)
          ORDER BY migration_name`,
-        [DB1_MIGRATION],
+        [DB1_MIGRATION, DB2_MIGRATION],
       );
 
       expect(result.rows.map((row) => row.migration_name)).toEqual([
         '20261215000000_db0_baseline',
         DB1_MIGRATION,
+        DB2_MIGRATION,
       ]);
       for (const row of result.rows) {
         expect(row.finished_at).not.toBeNull();

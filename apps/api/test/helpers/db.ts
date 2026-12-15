@@ -322,6 +322,274 @@ export async function insertAuditLog(
   return row.id;
 }
 
+export async function createUnitOfMeasure(
+  db: DbClient,
+  organizationId: string,
+  options: { code?: string; name?: string } = {},
+): Promise<{ id: string; code: string }> {
+  const code = options.code ?? `U${shortId()}`;
+  const result = await db.query<{ id: string; code: string }>(
+    `INSERT INTO "UnitOfMeasure" ("organizationId", "code", "name")
+     VALUES ($1, $2, $3)
+     RETURNING "id", "code"`,
+    [organizationId, code, options.name ?? `Unit ${code}`],
+  );
+  const unit = result.rows[0];
+  if (!unit) throw new Error('UnitOfMeasure insert returned no row');
+  return unit;
+}
+
+export async function createProductCategory(
+  db: DbClient,
+  input: {
+    organizationId: string;
+    parentCategoryId?: string | null;
+    code?: string;
+    name?: string;
+  },
+): Promise<{ id: string; code: string }> {
+  const code = input.code ?? `C${shortId()}`;
+  const result = await db.query<{ id: string; code: string }>(
+    `INSERT INTO "ProductCategory"
+       ("organizationId", "parentCategoryId", "code", "name")
+     VALUES ($1, $2, $3, $4)
+     RETURNING "id", "code"`,
+    [
+      input.organizationId,
+      input.parentCategoryId ?? null,
+      code,
+      input.name ?? `Category ${code}`,
+    ],
+  );
+  const category = result.rows[0];
+  if (!category) throw new Error('ProductCategory insert returned no row');
+  return category;
+}
+
+export async function createProduct(
+  db: DbClient,
+  input: {
+    organizationId: string;
+    baseUnitId: string;
+    categoryId?: string | null;
+    sku?: string;
+    name?: string;
+    description?: string | null;
+    productType?:
+      | 'RAW_MATERIAL'
+      | 'SEMI_FINISHED'
+      | 'FINISHED_GOOD'
+      | 'PACKAGING'
+      | 'SPARE_PART'
+      | 'CONSUMABLE';
+    trackLots?: boolean;
+    trackSerials?: boolean;
+    minStockLevel?: string | null;
+    maxStockLevel?: string | null;
+    specifications?: unknown;
+    status?: 'ACTIVE' | 'INACTIVE';
+  },
+): Promise<{ id: string; sku: string }> {
+  const sku = input.sku ?? `SKU-${shortId()}`;
+  const result = await db.query<{ id: string; sku: string }>(
+    `INSERT INTO "Product"
+       ("organizationId", "sku", "name", "description", "productType",
+        "categoryId", "baseUnitId", "trackLots", "trackSerials",
+        "minStockLevel", "maxStockLevel", "specifications", "status")
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13)
+     RETURNING "id", "sku"`,
+    [
+      input.organizationId,
+      sku,
+      input.name ?? `Product ${sku}`,
+      input.description ?? null,
+      input.productType ?? 'FINISHED_GOOD',
+      input.categoryId ?? null,
+      input.baseUnitId,
+      input.trackLots ?? false,
+      input.trackSerials ?? false,
+      input.minStockLevel ?? null,
+      input.maxStockLevel ?? null,
+      input.specifications === undefined
+        ? null
+        : JSON.stringify(input.specifications),
+      input.status ?? 'ACTIVE',
+    ],
+  );
+  const product = result.rows[0];
+  if (!product) throw new Error('Product insert returned no row');
+  return product;
+}
+
+export async function createWarehouse(
+  db: DbClient,
+  input: {
+    organizationId: string;
+    siteId: string;
+    code?: string;
+    name?: string;
+    status?: 'ACTIVE' | 'INACTIVE';
+  },
+): Promise<{ id: string; code: string }> {
+  const code = input.code ?? `WH${shortId()}`;
+  const result = await db.query<{ id: string; code: string }>(
+    `INSERT INTO "Warehouse" ("organizationId", "siteId", "code", "name", "status")
+     VALUES ($1, $2, $3, $4, $5)
+     RETURNING "id", "code"`,
+    [
+      input.organizationId,
+      input.siteId,
+      code,
+      input.name ?? `Warehouse ${code}`,
+      input.status ?? 'ACTIVE',
+    ],
+  );
+  const warehouse = result.rows[0];
+  if (!warehouse) throw new Error('Warehouse insert returned no row');
+  return warehouse;
+}
+
+export async function getWarehouseZoneByCode(
+  db: DbClient,
+  organizationId: string,
+  warehouseId: string,
+  code: string,
+): Promise<{ id: string; code: string; warehouseId: string }> {
+  const result = await db.query<{
+    id: string;
+    code: string;
+    warehouseId: string;
+  }>(
+    `SELECT "id", "code", "warehouseId" FROM "WarehouseZone"
+     WHERE "organizationId" = $1 AND "warehouseId" = $2 AND "code" = $3`,
+    [organizationId, warehouseId, code],
+  );
+  const zone = result.rows[0];
+  if (!zone) throw new Error(`WarehouseZone ${code} not found`);
+  return zone;
+}
+
+export async function createWarehouseZone(
+  db: DbClient,
+  input: {
+    organizationId: string;
+    warehouseId: string;
+    code?: string;
+    name?: string;
+  },
+): Promise<{ id: string; code: string }> {
+  const code = input.code ?? `Z${shortId()}`;
+  const result = await db.query<{ id: string; code: string }>(
+    `INSERT INTO "WarehouseZone" ("organizationId", "warehouseId", "code", "name")
+     VALUES ($1, $2, $3, $4)
+     RETURNING "id", "code"`,
+    [
+      input.organizationId,
+      input.warehouseId,
+      code,
+      input.name ?? `Zone ${code}`,
+    ],
+  );
+  const zone = result.rows[0];
+  if (!zone) throw new Error('WarehouseZone insert returned no row');
+  return zone;
+}
+
+export async function createStorageLocation(
+  db: DbClient,
+  input: {
+    organizationId: string;
+    warehouseId: string;
+    warehouseZoneId: string;
+    parentLocationId?: string | null;
+    code?: string;
+    name?: string;
+    locationType?: 'STORAGE' | 'RECEIVING' | 'STAGING' | 'DISPATCH';
+    status?: 'ACTIVE' | 'INACTIVE';
+  },
+): Promise<{ id: string; code: string }> {
+  const code = input.code ?? `L${shortId()}`;
+  const result = await db.query<{ id: string; code: string }>(
+    `INSERT INTO "StorageLocation"
+       ("organizationId", "warehouseId", "warehouseZoneId", "parentLocationId",
+        "code", "name", "locationType", "status")
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     RETURNING "id", "code"`,
+    [
+      input.organizationId,
+      input.warehouseId,
+      input.warehouseZoneId,
+      input.parentLocationId ?? null,
+      code,
+      input.name ?? `Location ${code}`,
+      input.locationType ?? 'STORAGE',
+      input.status ?? 'ACTIVE',
+    ],
+  );
+  const location = result.rows[0];
+  if (!location) throw new Error('StorageLocation insert returned no row');
+  return location;
+}
+
+export async function createProductLot(
+  db: DbClient,
+  input: {
+    organizationId: string;
+    productId: string;
+    lotNumber?: string;
+    supplierLotNumber?: string | null;
+    manufacturedAt?: string | null;
+    expiresAt?: string | null;
+  },
+): Promise<{ id: string; lotNumber: string }> {
+  const lotNumber = input.lotNumber ?? `LOT-${shortId()}`;
+  const result = await db.query<{ id: string; lotNumber: string }>(
+    `INSERT INTO "ProductLot"
+       ("organizationId", "productId", "lotNumber", "supplierLotNumber",
+        "manufacturedAt", "expiresAt")
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING "id", "lotNumber"`,
+    [
+      input.organizationId,
+      input.productId,
+      lotNumber,
+      input.supplierLotNumber ?? null,
+      input.manufacturedAt ?? null,
+      input.expiresAt ?? null,
+    ],
+  );
+  const lot = result.rows[0];
+  if (!lot) throw new Error('ProductLot insert returned no row');
+  return lot;
+}
+
+export async function createProductSerial(
+  db: DbClient,
+  input: {
+    organizationId: string;
+    productId: string;
+    lotId?: string | null;
+    serialNumber?: string;
+  },
+): Promise<{ id: string; serialNumber: string }> {
+  const serialNumber = input.serialNumber ?? `SN-${shortId()}`;
+  const result = await db.query<{ id: string; serialNumber: string }>(
+    `INSERT INTO "ProductSerial"
+       ("organizationId", "productId", "lotId", "serialNumber")
+     VALUES ($1, $2, $3, $4)
+     RETURNING "id", "serialNumber"`,
+    [
+      input.organizationId,
+      input.productId,
+      input.lotId ?? null,
+      serialNumber,
+    ],
+  );
+  const serial = result.rows[0];
+  if (!serial) throw new Error('ProductSerial insert returned no row');
+  return serial;
+}
+
 export async function getCatalogPermissionCodes(db: DbClient): Promise<string[]> {
   const result = await db.query<{ code: string }>(
     'SELECT "code" FROM "Permission" ORDER BY "code" ASC',

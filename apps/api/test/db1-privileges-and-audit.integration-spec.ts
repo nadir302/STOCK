@@ -20,6 +20,14 @@ const DB_TABLES = [
   'UserRole',
   'RolePermission',
   'AuditLog',
+  'UnitOfMeasure',
+  'ProductCategory',
+  'Product',
+  'Warehouse',
+  'WarehouseZone',
+  'StorageLocation',
+  'ProductLot',
+  'ProductSerial',
   '_prisma_migrations',
 ] as const;
 
@@ -40,6 +48,17 @@ const EXPECTED_RUNTIME_PRIVILEGES: Record<
   UserRole: ['SELECT', 'INSERT', 'DELETE'],
   RolePermission: ['SELECT', 'INSERT', 'DELETE'],
   AuditLog: ['SELECT', 'INSERT'],
+  UnitOfMeasure: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+  ProductCategory: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+  Product: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+  Warehouse: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+  WarehouseZone: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+  StorageLocation: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+  // ProductLot UPDATE is column-level only (metadata columns);
+  // has_table_privilege reports no table-level UPDATE. Exact column grants
+  // are asserted in the DB-2 privileges spec.
+  ProductLot: ['SELECT', 'INSERT'],
+  ProductSerial: ['SELECT', 'INSERT'],
   _prisma_migrations: [],
 };
 

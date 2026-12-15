@@ -1,5 +1,6 @@
 // StockFlow 360 Prisma schema.
 // DB-1: Organization and Access.
+// DB-2: Catalog and Warehouse.
 
 generator client {
   provider            = "prisma-client"
@@ -58,6 +59,37 @@ enum AuditOutcome {
   DENIED
 }
 
+enum ProductType {
+  RAW_MATERIAL
+  SEMI_FINISHED
+  FINISHED_GOOD
+  PACKAGING
+  SPARE_PART
+  CONSUMABLE
+}
+
+enum ProductStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum WarehouseStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum StorageLocationStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum LocationType {
+  STORAGE
+  RECEIVING
+  STAGING
+  DISPATCH
+}
+
 model Organization {
   id        String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name      String             @db.VarChar(200)
@@ -66,11 +98,19 @@ model Organization {
   createdAt DateTime           @default(now()) @db.Timestamptz(6)
   updatedAt DateTime           @default(now()) @updatedAt @db.Timestamptz(6)
 
-  settings  OrganizationSettings?
-  sites     Site[]
-  users     AppUser[]
-  roles     Role[]
-  auditLogs AuditLog[]
+  settings          OrganizationSettings?
+  sites             Site[]
+  users             AppUser[]
+  roles             Role[]
+  auditLogs         AuditLog[]
+  unitOfMeasures    UnitOfMeasure[]
+  productCategories ProductCategory[]
+  products          Product[]
+  warehouses        Warehouse[]
+  warehouseZones    WarehouseZone[]
+  storageLocations  StorageLocation[]
+  productLots       ProductLot[]
+  productSerials    ProductSerial[]
 }
 
 model OrganizationSettings {
@@ -94,6 +134,7 @@ model Site {
   updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz(6)
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   departments    Department[]
+  warehouses     Warehouse[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, code])
@@ -226,4 +267,166 @@ model AuditLog {
   @@index([organizationId, targetType, targetId, occurredAt(sort: Desc)])
   @@index([actorUserId, occurredAt(sort: Desc)])
   @@index([actorPlatformAdminId, occurredAt(sort: Desc)])
+}
+
+model UnitOfMeasure {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String       @db.Uuid
+  code           String       @db.VarChar(32)
+  name           String       @db.VarChar(100)
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  products       Product[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+  @@index([organizationId, name])
+}
+
+model ProductCategory {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String            @db.Uuid
+  parentCategoryId String?           @db.Uuid
+  code             String            @db.VarChar(32)
+  name             String            @db.VarChar(160)
+  createdAt        DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime          @default(now()) @updatedAt @db.Timestamptz(6)
+  organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  parent           ProductCategory?  @relation("ProductCategoryHierarchy", fields: [organizationId, parentCategoryId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  children         ProductCategory[] @relation("ProductCategoryHierarchy")
+  products         Product[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+  @@index([organizationId, parentCategoryId])
+}
+
+model Product {
+  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String          @db.Uuid
+  sku            String          @db.VarChar(64)
+  name           String          @db.VarChar(200)
+  description    String?         @db.Text
+  productType    ProductType
+  categoryId     String?         @db.Uuid
+  baseUnitId     String          @db.Uuid
+  trackLots      Boolean         @default(false)
+  trackSerials   Boolean         @default(false)
+  minStockLevel  Decimal?        @db.Decimal(18, 6)
+  maxStockLevel  Decimal?        @db.Decimal(18, 6)
+  specifications Json?           @db.JsonB
+  status         ProductStatus   @default(ACTIVE)
+  createdAt      DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime        @default(now()) @updatedAt @db.Timestamptz(6)
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  category       ProductCategory? @relation(fields: [organizationId, categoryId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  baseUnit       UnitOfMeasure   @relation(fields: [organizationId, baseUnitId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  lots           ProductLot[]
+  serials        ProductSerial[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, sku])
+  @@index([organizationId, categoryId])
+  @@index([organizationId, productType])
+  @@index([organizationId, status])
+}
+
+model Warehouse {
+  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String          @db.Uuid
+  siteId         String          @db.Uuid
+  code           String          @db.VarChar(32)
+  name           String          @db.VarChar(160)
+  status         WarehouseStatus @default(ACTIVE)
+  createdAt      DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime        @default(now()) @updatedAt @db.Timestamptz(6)
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  site           Site            @relation(fields: [organizationId, siteId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  zones          WarehouseZone[]
+  locations      StorageLocation[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+  @@index([organizationId, siteId])
+  @@index([organizationId, status])
+}
+
+model WarehouseZone {
+  id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String            @db.Uuid
+  warehouseId    String            @db.Uuid
+  code           String            @db.VarChar(32)
+  name           String            @db.VarChar(160)
+  createdAt      DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime          @default(now()) @updatedAt @db.Timestamptz(6)
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  warehouse      Warehouse         @relation(fields: [organizationId, warehouseId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  locations      StorageLocation[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, warehouseId, id])
+  @@unique([organizationId, warehouseId, code])
+  @@index([organizationId, warehouseId])
+}
+
+model StorageLocation {
+  id               String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String                @db.Uuid
+  warehouseId      String                @db.Uuid
+  warehouseZoneId  String                @db.Uuid
+  parentLocationId String?               @db.Uuid
+  code             String                @db.VarChar(32)
+  name             String                @db.VarChar(160)
+  locationType     LocationType
+  status           StorageLocationStatus @default(ACTIVE)
+  createdAt        DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime              @default(now()) @updatedAt @db.Timestamptz(6)
+  organization     Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  warehouse        Warehouse             @relation(fields: [organizationId, warehouseId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  zone             WarehouseZone         @relation(fields: [organizationId, warehouseId, warehouseZoneId], references: [organizationId, warehouseId, id], onDelete: Restrict, onUpdate: NoAction, map: "StorageLocation_zone_fkey")
+  parent           StorageLocation?      @relation("StorageLocationHierarchy", fields: [organizationId, warehouseId, warehouseZoneId, parentLocationId], references: [organizationId, warehouseId, warehouseZoneId, id], onDelete: Restrict, onUpdate: NoAction, map: "StorageLocation_parent_fkey")
+  children         StorageLocation[]     @relation("StorageLocationHierarchy")
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, warehouseId, code])
+  @@unique([organizationId, warehouseId, warehouseZoneId, id])
+  @@index([organizationId, warehouseId, warehouseZoneId, parentLocationId])
+}
+
+model ProductLot {
+  id               String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String          @db.Uuid
+  productId        String          @db.Uuid
+  lotNumber        String          @db.VarChar(100)
+  supplierLotNumber String?        @db.VarChar(100)
+  manufacturedAt   DateTime?       @db.Date
+  expiresAt        DateTime?       @db.Date
+  createdAt        DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime        @default(now()) @updatedAt @db.Timestamptz(6)
+  organization     Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  product          Product         @relation(fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  serials          ProductSerial[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, productId, id])
+  @@unique([organizationId, productId, lotNumber])
+  @@index([organizationId, productId, expiresAt])
+}
+
+model ProductSerial {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String       @db.Uuid
+  productId      String       @db.Uuid
+  lotId          String?      @db.Uuid
+  serialNumber   String       @db.VarChar(100)
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  product        Product      @relation(fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  lot            ProductLot?  @relation(fields: [organizationId, productId, lotId], references: [organizationId, productId, id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, productId, serialNumber])
+  @@index([organizationId, productId, lotId])
 }

@@ -2,9 +2,9 @@
 
 Enterprise inventory, manufacturing, and supply chain management platform.
 
-**Current milestone: DB-1 — Organization and Access.**
+**Current milestone: DB-2 — Catalog and Warehouse.**
 
-DB-0 established the workspace, local PostgreSQL, Prisma migration harness, and database-backed health check. DB-1 adds the tenant and access foundation: organizations, settings, sites, departments, users, roles, a global permission catalog, platform administrators, an append-only audit log with a flat-allow-list `AuditService`, a non-owner runtime database role, and the `AccessService` authentication/effective-permissions policy. It contains **no product, inventory, warehouse, purchasing, sales, or manufacturing tables** and **no HTTP authentication or token layer** yet. Business domains begin with DB-2 (design only until approved).
+DB-0 established the workspace, local PostgreSQL, Prisma migration harness, and database-backed health check. DB-1 adds the tenant and access foundation: organizations, settings, sites, departments, users, roles, a global permission catalog, platform administrators, an append-only audit log with a flat-allow-list `AuditService`, a non-owner runtime database role, and the `AccessService` authentication/effective-permissions policy. DB-2 adds the catalog and warehouse foundation: tenant-owned units of measure, hierarchical product categories, products (`productType`, independent lot/serial tracking flags, stock-level hints, specifications) with SKU immutability and stock-evidence identity locking, warehouses/sites with auto-created `DEFAULT` zones, typed storage locations with same-zone parent hierarchies, and lot/serial registries with per-product uniqueness. It contains **no inventory balances, stock movements, purchasing, sales, or manufacturing tables** and **no HTTP authentication or token layer** yet. DB-3 has not been started; its mandatory exit criteria are DEF-14…DEF-18 in the backlog.
 
 ## Verified toolchain
 
@@ -29,7 +29,7 @@ TypeScript 7.0.2 was tested and rejected: Nest CLI 12 and ts-jest cannot use its
 ```text
 apps/
   api/                  NestJS API, Prisma schema, migrations, scripts and tests
-    prisma/               Schema and reviewed migrations (DB-0 baseline, DB-1 access)
+    prisma/               Schema and reviewed migrations (DB-0 baseline, DB-1 access, DB-2 catalog/warehouse)
     scripts/              Runtime role bootstrap and isolated test DB preparation
     src/access/           Password hashing and AccessService policy
     src/audit/            AuditService append helper and flat metadata allow-list
@@ -142,7 +142,18 @@ If the database query fails, the endpoint returns `503` with `status: "error"` a
 - All writes to tenant-owned tables use explicit scalar composite keys, with `organizationId` taken only from authenticated context. Nested `connect`/`create`/`update` on tenant relations is forbidden in write payloads; relations are allowed for reads. See [ADR-0004](docs/adr/0004-tenant-scoped-writes-scalar-composite-keys.md) and the [tenant-scoped writes rule](docs/engineering-rules/tenant-scoped-writes.md); unsafe and safe patterns are demonstrated against real PostgreSQL.
 - `AccessService` authenticates active users in active organizations with Argon2id passwords and 5-attempt/15-minute lockout, returning effective permissions; inactive/suspended accounts or organizations are denied.
 - All access tables and constraints are live in PostgreSQL and verified against a real database. There is no HTTP auth/session/JWT endpoint or guard layer yet.
-- Final verification: `pnpm verify` passed — Prisma validate, typecheck, 12 unit tests, 54 integration tests across 8 suites on a freshly recreated test database, and build. Deferred tests are tracked with target phases in [docs/backlog-deferred-tests.md](docs/backlog-deferred-tests.md).
+- Final verification: `pnpm verify` passed — Prisma validate, typecheck, 12 unit tests, 79 integration tests across 10 suites on a freshly recreated test database, and build. Deferred tests are tracked with target phases in [docs/backlog-deferred-tests.md](docs/backlog-deferred-tests.md).
+
+## DB-2 catalog and warehouse model
+
+- Tenant-owned `UnitOfMeasure` list (no conversions yet); hierarchical `ProductCategory`; optional `Product.categoryId` with required `baseUnitId`.
+- `Product.productType` (`RAW_MATERIAL`, `SEMI_FINISHED`, `FINISHED_GOOD`, `PACKAGING`, `SPARE_PART`, `CONSUMABLE`), independent `trackLots`/`trackSerials`, nullable `Decimal(18,6)` `minStockLevel`/`maxStockLevel` hints, nullable `specifications` JSON object (≤ 4,096 bytes).
+- `Product.sku` is canonical uppercase, unique per organization, and immutable after creation. `baseUnitId`, tracking flags, and `productType` lock once stock evidence (a lot or serial row) exists — serialized by a per-product advisory lock and proven under concurrency on two connections.
+- `Warehouse` belongs to a same-tenant `Site`; inserting a warehouse auto-creates a `DEFAULT` zone (trigger), so the required `StorageLocation.warehouseZoneId` always resolves. `locationType` is `STORAGE`/`RECEIVING`/`STAGING`/`DISPATCH`; quarantine remains a future quantity, not a location type. Location parents must share organization + warehouse + zone; category/location cycles are rejected in the database.
+- `ProductLot` is unique per `(organizationId, productId, lotNumber)`; `supplierLotNumber` is nullable and non-unique; `manufacturedAt <= expiresAt` when both present. `ProductSerial` is unique per `(organizationId, productId, serialNumber)` with an optional same-product lot. Runtime has no `DELETE` on lots/serials, column-limited lot metadata `UPDATE`, and no serial `UPDATE` (status lifecycle is a mandatory DB-3 item, DEF-16).
+- New permissions: `products.read`, `products.manage`, `warehouses.read`, `warehouses.manage` (15-code catalog), auto-granted to `ORG_ADMIN` roles.
+- All DB-2 trigger helpers are `SECURITY INVOKER`: runtime needs `SELECT` on trigger-read tables (DEF-17 for future migrations). See [DB-2 design](docs/database/db-2-catalog-warehouse.md), [test report](docs/testing/db-2-test-report.md), and [traceability matrix](docs/testing/db-2-traceability-matrix.md).
+- Final DB-2 verification: `pnpm verify` passed — 12 unit tests, 79 integration tests across 10 suites, build. Pre-flight `pnpm verify` on the DB-1 baseline (`ab9ff63`) also passed before implementation began.
 
 ## ESM and Jest notes
 
@@ -162,13 +173,16 @@ Prisma 8 is currently published as a release candidate. Do not accept its update
 - [DB-1 Organization and Access design](docs/database/db-1-organization-access.md)
 - [DB-1 test report](docs/testing/db-1-test-report.md)
 - [DB-1 traceability matrix](docs/testing/db-1-traceability-matrix.md)
+- [DB-2 Catalog and Warehouse design](docs/database/db-2-catalog-warehouse.md)
+- [DB-2 test report](docs/testing/db-2-test-report.md)
+- [DB-2 traceability matrix](docs/testing/db-2-traceability-matrix.md)
 - [Deferred test backlog](docs/backlog-deferred-tests.md)
 - [Deployment notes](docs/deployment-notes.md)
 - [Investigation - pg adapter DeprecationWarning](docs/investigations/pg-adapter-deprecation-warning.md)
 
 ## Current limitations
 
-- No product, inventory, warehouse, stock movement, purchasing, sales, or manufacturing domain tables or endpoints. DB-2 has not been started.
+- No inventory balances, stock movements, receipts, purchasing, sales, or manufacturing tables/endpoints. DB-3 has not been started; `product_has_stock_evidence` covers lots/serials only until DEF-14 extends it, INACTIVE master data has no receive-stock guard until DEF-15, `ProductSerial` has no status until DEF-16, and warehouse/location placement is not yet locked by location stock (DEF-18).
 - No HTTP authentication controller, JWT/session/token issuance, cookie handling, or authorization guard. `AccessService` is an injectable policy service only.
 - No platform-admin authentication/API flow yet; platform-admin behavior is covered at the database/service separation level.
 - No RLS policies; tenant integrity relies on composite keys/foreign keys, scoped queries, and future request-layer guards.
