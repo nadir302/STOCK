@@ -2,13 +2,13 @@
 
 Enterprise inventory, manufacturing, and supply chain management platform.
 
-**Current milestone: DB-0 — Foundation and database harness only.**
+**Current milestone: DB-1 — Organization and Access.**
 
-DB-0 establishes a tested workspace, local PostgreSQL, Prisma migration history, and a real database-backed health check. It intentionally contains **no business tables, no authentication, and no domain modules**. Business modeling starts with DB-1.
+DB-0 established the workspace, local PostgreSQL, Prisma migration harness, and database-backed health check. DB-1 adds the tenant and access foundation: organizations, settings, sites, departments, users, roles, a global permission catalog, platform administrators, an append-only audit log with a flat-allow-list `AuditService`, a non-owner runtime database role, and the `AccessService` authentication/effective-permissions policy. It contains **no product, inventory, warehouse, purchasing, sales, or manufacturing tables** and **no HTTP authentication or token layer** yet. Business domains begin with DB-2 (design only until approved).
 
 ## Verified toolchain
 
-Pinned versions are exact. This combination was compiled and tested on Node 24.14.1 before being adopted.
+Pinned versions are exact. This combination was compiled and tested on Node 24.14.1.
 
 | Component | Version |
 |---|---|
@@ -19,6 +19,7 @@ Pinned versions are exact. This combination was compiled and tested on Node 24.1
 | Jest / ts-jest | 30.5.2 / 29.4.15 |
 | Prisma CLI / Client | 7.10.1 |
 | `@prisma/adapter-pg` / `pg` | 7.10.1 / 8.23.1 |
+| `@node-rs/argon2` | 2.2.2 |
 | PostgreSQL (Docker) | `postgres:18.7-alpine` |
 
 TypeScript 7.0.2 was tested and rejected: Nest CLI 12 and ts-jest cannot use its compiler API, and ts-jest declares `typescript <7`. See [ADR-0001](docs/adr/0001-toolchain-compatibility.md).
@@ -27,15 +28,33 @@ TypeScript 7.0.2 was tested and rejected: Nest CLI 12 and ts-jest cannot use its
 
 ```text
 apps/
-  api/                  NestJS API, Prisma schema and migration harness
+  api/                  NestJS API, Prisma schema, migrations, scripts and tests
+    prisma/               Schema and reviewed migrations (DB-0 baseline, DB-1 access)
+    scripts/              Runtime role bootstrap and isolated test DB preparation
+    src/access/           Password hashing and AccessService policy
+    src/audit/            AuditService append helper and flat metadata allow-list
+    test/                 Integration tests against real PostgreSQL
   web/                  Placeholder only; Next.js is initialized in a later phase
 docs/
   adr/                  Architecture Decision Records
-  database/             Database baseline documentation
-  testing/              Executed test reports
+  database/             Database design documents
+  engineering-rules/    Binding coding rules (tenant-scoped writes)
+  investigations/       Dependency/behavior investigations
+  testing/              Executed test reports and traceability matrix
+  backlog-deferred-tests.md  Deferred DB-1 tests with target phases
+  deployment-notes.md   Deploy order, runtime role prerequisite, migration grant rule
 compose.yaml            Local PostgreSQL 18.7
 pnpm-workspace.yaml     Workspace and pnpm build-script policy
 ```
+
+## Database roles and configuration
+
+DB-1 separates schema ownership from API runtime access:
+
+- **Owner/migration role** (`stockflow` in local Compose): owns all tables and runs Prisma migrations via `MIGRATION_DATABASE_URL` (and `TEST_MIGRATION_DATABASE_URL` for tests).
+- **Runtime role** (`stockflow_runtime`): non-owner login role with no superuser/createdb/createrole/replication/bypass-RLS attributes and no privileges on `_prisma_migrations`. The API connects as this role via `DATABASE_URL`; integration tests use `TEST_DATABASE_URL`.
+
+`.env` is ignored by Git and is the single local environment file for Docker Compose, the API, scripts, and Prisma. Existing process environment variables take precedence over `.env`, so production does not depend on a file. Passwords must be letters and digits only, or URL-encoded inside connection strings.
 
 ## Local setup
 
@@ -43,15 +62,18 @@ Prerequisites: Node 24.14.1, pnpm 11.8.0, and Docker with Compose v2.
 
 ```powershell
 Copy-Item .env.example .env
-# Edit .env and replace the placeholder password.
-# Use letters and digits only, or URL-encode the password inside DATABASE_URL.
+# Edit .env:
+# - set POSTGRES_PASSWORD (owner)
+# - set RUNTIME_DB_PASSWORD (different password)
+# - fill the four connection URLs consistently
 pnpm install
 pnpm db:up
+pnpm db:bootstrap-roles   # creates/updates stockflow_runtime as the owner role
+pnpm db:migrate           # applies migrations as the owner role
 pnpm prisma:generate
-pnpm db:migrate
 ```
 
-`.env` is ignored by Git. It is the single local environment file for Docker Compose, the API, and Prisma. Existing process environment variables take precedence over `.env`, so production does not depend on a file.
+`db:bootstrap-roles` must run before the first migration because the reviewed migration grants table privileges to `stockflow_runtime`. Every future migration must also `GRANT`/`REVOKE` explicitly for `stockflow_runtime`; see [deployment notes](docs/deployment-notes.md). `pnpm test:integration` reruns the bootstrap and then recreates the isolated `stockflow_test` database (database name must end in `_test`) from `template0` before applying both migrations as owner.
 
 Default local ports:
 
@@ -96,34 +118,60 @@ If the database query fails, the endpoint returns `503` with `status: "error"` a
 | `pnpm db:down` | Stop and remove containers; keeps the named data volume |
 | `pnpm db:logs` | Follow PostgreSQL logs |
 | `pnpm db:ps` | Show Compose service status |
+| `pnpm db:bootstrap-roles` | Create/update the non-owner runtime role and grant database `CONNECT` |
 | `pnpm prisma:validate` | Validate the Prisma schema |
 | `pnpm prisma:generate` | Generate the Prisma client into the ignored `apps/api/src/generated/` folder |
-| `pnpm db:migrate` | Apply pending migrations with `prisma migrate deploy` |
+| `pnpm db:migrate` | Apply pending migrations with `prisma migrate deploy` as the owner role |
 | `pnpm db:status` | Show migration status |
 | `pnpm typecheck` | Generate client and run `tsc --noEmit` |
 | `pnpm test` | Run unit tests with Jest |
-| `pnpm test:integration` | Run integration tests against the real local PostgreSQL |
+| `pnpm test:integration` | Bootstrap roles, recreate `stockflow_test`, migrate as owner, run integration tests against real PostgreSQL |
 | `pnpm build` | Build the API |
-| `pnpm verify` | Run the full DB-0 verification sequence |
+| `pnpm verify` | Run the full verification sequence |
 
 `db:down` does not use `-v`. The local data volume `stockflow360_postgres_data` survives a normal stop. Removing the volume deletes local database data and requires an explicit destructive command.
+
+## DB-1 access model
+
+- Tenant identities are `AppUser` rows scoped to one `Organization`; emails are canonical lowercase/trimmed and unique per organization.
+- Platform operators are separate global `PlatformAdmin` identities and cannot hold tenant roles. See [ADR-0003](docs/adr/0003-role-model-platform-admin-org-admin.md).
+- Each organization has an `ORG_ADMIN` system role that automatically receives every permission in the global catalog; new permissions are propagated to all existing `ORG_ADMIN` roles. The last active `ORG_ADMIN` cannot be deactivated, suspended, deleted, or have the role removed.
+- Tenants can create custom roles and assign catalog permissions. Permissions are seeded for access management only.
+- Departments belong to one site with an optional same-site parent hierarchy; cycles are prevented in the database, including under concurrent parent changes.
+- `AuditLog` is append-only through both runtime privileges and database triggers, with metadata shape/size/secret-key checks at the top level only. `AuditService` enforces a flat top-level allow-list and rejects nested metadata such as `{"user":{"password":"x"}}`; direct SQL nested metadata is intentionally documented as a DB boundary limitation.
+- All writes to tenant-owned tables use explicit scalar composite keys, with `organizationId` taken only from authenticated context. Nested `connect`/`create`/`update` on tenant relations is forbidden in write payloads; relations are allowed for reads. See [ADR-0004](docs/adr/0004-tenant-scoped-writes-scalar-composite-keys.md) and the [tenant-scoped writes rule](docs/engineering-rules/tenant-scoped-writes.md); unsafe and safe patterns are demonstrated against real PostgreSQL.
+- `AccessService` authenticates active users in active organizations with Argon2id passwords and 5-attempt/15-minute lockout, returning effective permissions; inactive/suspended accounts or organizations are denied.
+- All access tables and constraints are live in PostgreSQL and verified against a real database. There is no HTTP auth/session/JWT endpoint or guard layer yet.
+- Final verification: `pnpm verify` passed — Prisma validate, typecheck, 12 unit tests, 54 integration tests across 8 suites on a freshly recreated test database, and build. Deferred tests are tracked with target phases in [docs/backlog-deferred-tests.md](docs/backlog-deferred-tests.md).
 
 ## ESM and Jest notes
 
 NestJS 12 is ESM-only. The API therefore uses `"type": "module"`, `NodeNext` module resolution, and `.js` extensions in relative imports. Jest runs through `--experimental-vm-modules`; Node prints an `ExperimentalWarning` during tests, which is expected. `jest` is not a global under ESM; import it from `@jest/globals` if a test needs it.
 
-Prisma 8 is currently published as a release candidate. Do not accept its update prompt; DB-0 is pinned and tested on Prisma 7.10.1.
+Prisma 8 is currently published as a release candidate. Do not accept its update prompt; the project is pinned and tested on Prisma 7.10.1.
 
-## DB-0 documentation
+## Documentation
 
 - [ADR-0001 — Toolchain compatibility and ESM](docs/adr/0001-toolchain-compatibility.md)
 - [ADR-0002 — Local PostgreSQL and migration harness](docs/adr/0002-local-postgres-and-migration-harness.md)
+- [ADR-0003 - Platform Admin and tenant role model](docs/adr/0003-role-model-platform-admin-org-admin.md)
+- [ADR-0004 - Tenant-scoped writes use scalar composite keys](docs/adr/0004-tenant-scoped-writes-scalar-composite-keys.md)
+- [Engineering rule - Tenant-scoped writes](docs/engineering-rules/tenant-scoped-writes.md)
 - [DB-0 database baseline](docs/database/db-0-baseline.md)
 - [DB-0 test report](docs/testing/db-0-test-report.md)
+- [DB-1 Organization and Access design](docs/database/db-1-organization-access.md)
+- [DB-1 test report](docs/testing/db-1-test-report.md)
+- [DB-1 traceability matrix](docs/testing/db-1-traceability-matrix.md)
+- [Deferred test backlog](docs/backlog-deferred-tests.md)
+- [Deployment notes](docs/deployment-notes.md)
+- [Investigation - pg adapter DeprecationWarning](docs/investigations/pg-adapter-deprecation-warning.md)
 
 ## Current limitations
 
-- No business domains, tables, endpoints, or authentication. The only table in PostgreSQL is Prisma's `_prisma_migrations`.
+- No product, inventory, warehouse, stock movement, purchasing, sales, or manufacturing domain tables or endpoints. DB-2 has not been started.
+- No HTTP authentication controller, JWT/session/token issuance, cookie handling, or authorization guard. `AccessService` is an injectable policy service only.
+- No platform-admin authentication/API flow yet; platform-admin behavior is covered at the database/service separation level.
+- No RLS policies; tenant integrity relies on composite keys/foreign keys, scoped queries, and future request-layer guards.
 - `apps/web` is an empty workspace placeholder; Next.js is not initialized.
 - No CI pipeline, deployment configuration, backup automation, or observability stack is configured yet.
-- DB-0 tests prove infrastructure and rollback behavior only, not inventory invariants. Those begin in DB-1 and DB-3.
+- Prisma's relation-loading query plans through `@prisma/adapter-pg` emit a non-fatal `pg` deprecation warning (`client.query()` while a query is already executing) from the adapter itself; it does not fail tests or requests. Under pinned `pg@8.23.1` the calls remain FIFO-queued on one connection; no stable adapter fix exists yet (dev `7.11.0-dev.18` has serialization), and `pg@9` would remove the queue. See [investigation](docs/investigations/pg-adapter-deprecation-warning.md).

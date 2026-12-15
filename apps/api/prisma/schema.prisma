@@ -1,5 +1,5 @@
 // StockFlow 360 Prisma schema.
-// DB-0 contains no business models by design. Domain models begin with DB-1.
+// DB-1: Organization and Access.
 
 generator client {
   provider            = "prisma-client"
@@ -10,4 +10,220 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum OrganizationStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum SiteType {
+  FACTORY
+  DISTRIBUTION_CENTER
+  SALES_BRANCH
+}
+
+enum SiteStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum DepartmentStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum UserStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum PlatformAdminStatus {
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum AuditActorType {
+  USER
+  PLATFORM_ADMIN
+  SYSTEM
+}
+
+enum AuditOutcome {
+  SUCCESS
+  FAILURE
+  DENIED
+}
+
+model Organization {
+  id        String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String             @db.VarChar(200)
+  slug      String             @unique @db.VarChar(80)
+  status    OrganizationStatus @default(ACTIVE)
+  createdAt DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime           @default(now()) @updatedAt @db.Timestamptz(6)
+
+  settings  OrganizationSettings?
+  sites     Site[]
+  users     AppUser[]
+  roles     Role[]
+  auditLogs AuditLog[]
+}
+
+model OrganizationSettings {
+  organizationId String       @id @db.Uuid
+  currencyCode   String       @default("USD") @db.Char(3)
+  timezone       String       @default("UTC") @db.VarChar(64)
+  locale         String       @default("en") @db.VarChar(5)
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model Site {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String       @db.Uuid
+  code           String       @db.VarChar(32)
+  name           String       @db.VarChar(160)
+  type           SiteType
+  status         SiteStatus   @default(ACTIVE)
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  departments    Department[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+  @@index([organizationId, status])
+  @@index([organizationId, type])
+}
+
+model Department {
+  id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId     String           @db.Uuid
+  siteId             String           @db.Uuid
+  parentDepartmentId String?          @db.Uuid
+  code               String           @db.VarChar(32)
+  name               String           @db.VarChar(160)
+  status             DepartmentStatus @default(ACTIVE)
+  createdAt          DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime         @default(now()) @updatedAt @db.Timestamptz(6)
+  site               Site             @relation(fields: [organizationId, siteId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  parent             Department?      @relation("DepartmentHierarchy", fields: [organizationId, siteId, parentDepartmentId], references: [organizationId, siteId, id], onDelete: Restrict, onUpdate: NoAction)
+  children           Department[]     @relation("DepartmentHierarchy")
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, siteId, id])
+  @@unique([organizationId, siteId, code])
+  @@index([organizationId, siteId, parentDepartmentId])
+}
+
+model AppUser {
+  id                  String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String       @db.Uuid
+  email               String       @db.VarChar(320)
+  passwordHash        String?      @db.Text
+  displayName         String       @db.VarChar(160)
+  status              UserStatus   @default(INVITED)
+  failedLoginAttempts Int          @default(0)
+  lockedUntil         DateTime?    @db.Timestamptz(6)
+  lastLoginAt         DateTime?    @db.Timestamptz(6)
+  createdAt           DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime     @default(now()) @updatedAt @db.Timestamptz(6)
+  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  roles               UserRole[]
+  auditLogs           AuditLog[]   @relation("AuditActorUser")
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, email])
+  @@index([organizationId, status])
+}
+
+model Role {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String           @db.Uuid
+  code           String           @db.VarChar(64)
+  name           String           @db.VarChar(120)
+  description    String?          @db.Text
+  isSystemRole   Boolean          @default(false)
+  createdAt      DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime         @default(now()) @updatedAt @db.Timestamptz(6)
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  userRoles      UserRole[]
+  permissions    RolePermission[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+}
+
+model Permission {
+  code            String           @id @db.VarChar(100)
+  module          String           @db.VarChar(50)
+  description     String           @db.VarChar(255)
+  createdAt       DateTime         @default(now()) @db.Timestamptz(6)
+  rolePermissions RolePermission[]
+}
+
+model UserRole {
+  organizationId String   @db.Uuid
+  userId         String   @db.Uuid
+  roleId         String   @db.Uuid
+  assignedAt     DateTime @default(now()) @db.Timestamptz(6)
+  user           AppUser  @relation(fields: [organizationId, userId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  role           Role     @relation(fields: [organizationId, roleId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@id([organizationId, userId, roleId])
+  @@index([organizationId, roleId])
+}
+
+model RolePermission {
+  organizationId String     @db.Uuid
+  roleId         String     @db.Uuid
+  permissionCode String     @db.VarChar(100)
+  grantedAt      DateTime   @default(now()) @db.Timestamptz(6)
+  role           Role       @relation(fields: [organizationId, roleId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+  permission     Permission @relation(fields: [permissionCode], references: [code], onDelete: Restrict, onUpdate: NoAction)
+
+  @@id([organizationId, roleId, permissionCode])
+  @@index([permissionCode])
+}
+
+model PlatformAdmin {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email               String              @unique @db.VarChar(320)
+  passwordHash        String              @db.Text
+  displayName         String              @db.VarChar(160)
+  status              PlatformAdminStatus @default(ACTIVE)
+  failedLoginAttempts Int                 @default(0)
+  lockedUntil         DateTime?           @db.Timestamptz(6)
+  lastLoginAt         DateTime?           @db.Timestamptz(6)
+  createdAt           DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime            @default(now()) @updatedAt @db.Timestamptz(6)
+  auditLogs           AuditLog[]          @relation("AuditActorPlatformAdmin")
+}
+
+model AuditLog {
+  id                   String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  occurredAt           DateTime       @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  organizationId       String?        @db.Uuid
+  actorType            AuditActorType
+  actorUserId          String?        @db.Uuid
+  actorPlatformAdminId String?        @db.Uuid
+  action               String         @db.VarChar(100)
+  targetType           String         @db.VarChar(60)
+  targetId             String?        @db.VarChar(100)
+  outcome              AuditOutcome   @default(SUCCESS)
+  requestId            String?        @db.Uuid
+  metadata             Json           @default("{}") @db.JsonB
+  organization         Organization?  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  actorUser            AppUser?       @relation("AuditActorUser", fields: [organizationId, actorUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  actorPlatformAdmin   PlatformAdmin? @relation("AuditActorPlatformAdmin", fields: [actorPlatformAdminId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([organizationId, occurredAt(sort: Desc), id(sort: Desc)])
+  @@index([organizationId, targetType, targetId, occurredAt(sort: Desc)])
+  @@index([actorUserId, occurredAt(sort: Desc)])
+  @@index([actorPlatformAdminId, occurredAt(sort: Desc)])
 }

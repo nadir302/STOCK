@@ -1,5 +1,7 @@
 # DB-0 Database Baseline
 
+> **Historical baseline.** This document records the state at DB-0 completion. DB-1 (`20261215193950_db1_organization_access`) subsequently added the Organization and Access tables, custom SQL, and runtime role privileges; see [DB-1 design](db-1-organization-access.md) for the current schema. Statements below about "no business tables" and "only `_prisma_migrations`" describe the DB-0 point in time.
+
 - **Milestone:** DB-0 — Foundation and database harness
 - **Date:** 2026-12-15
 - **Database:** PostgreSQL 18.7 (Docker image `postgres:18.7-alpine`)

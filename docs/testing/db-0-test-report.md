@@ -1,5 +1,7 @@
 # DB-0 Test Report
 
+> **Historical report.** This records the DB-0 completion run. DB-1 later added the Organization and Access schema, the runtime role, and updated the integration harness so `stockflow_test` is recreated per run and migration history is read as owner. See the [DB-1 test report](db-1-test-report.md) for current results.
+
 - **Date:** 2026-12-15
 - **Host:** Windows, Node.js 24.14.1, pnpm 11.8.0
 - **Database:** PostgreSQL 18.7 in Docker, host port 5433, healthy

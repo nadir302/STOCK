@@ -16,6 +16,7 @@
     "db:ps": "docker compose ps",
     "prisma:generate": "pnpm --filter @stockflow/api prisma:generate",
     "prisma:validate": "pnpm --filter @stockflow/api prisma:validate",
+    "db:bootstrap-roles": "pnpm --filter @stockflow/api db:bootstrap-roles",
     "db:migrate": "pnpm --filter @stockflow/api db:migrate",
     "db:status": "pnpm --filter @stockflow/api db:status",
     "build": "pnpm --filter @stockflow/api build",

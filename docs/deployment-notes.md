@@ -1,0 +1,61 @@
+# Deployment Notes
+
+These notes cover database deployment and migration rules for StockFlow 360. Never commit or print `.env`; passwords and connection URLs are environment-specific secrets.
+
+## Database roles
+
+| Role | Purpose | Credentials / URL |
+|---|---|---|
+| Owner / migration role (`stockflow` locally) | Owns schema objects, applies migrations, bootstraps the runtime role, runs owner-only maintenance and security-definer trigger logic. Superuser only in local Docker Compose. | `MIGRATION_DATABASE_URL` (Prisma CLI), plus `TEST_MIGRATION_DATABASE_URL` for tests |
+| Runtime role (`stockflow_runtime`) | Non-owner login used by the API and integration tests. Has only the reviewed database, schema, table, sequence and function privileges granted by migrations. | `DATABASE_URL` (API), plus `TEST_DATABASE_URL` for tests; password from `RUNTIME_DB_PASSWORD` during bootstrap |
+
+`stockflow_runtime` is created/altered by the bootstrap script; its password is never logged.
+
+## Fresh deployment order
+
+**The runtime role must exist before migrations run.** DB-1 migration SQL explicitly revokes and grants privileges on `stockflow_runtime`; applying migrations before bootstrapping the role fails with a role-does-not-exist error. Run in this order:
+
+1. Provision PostgreSQL and the owner/migration role/database. Set `MIGRATION_DATABASE_URL` and a distinct `RUNTIME_DB_PASSWORD` (at least 12 characters) in the environment or local `.env`.
+2. Install dependencies and generate the Prisma client:
+
+   ```powershell
+   pnpm install --frozen-lockfile
+   pnpm prisma:generate
+   ```
+
+3. Bootstrap/update the runtime role as the owner/migration role:
+
+   ```powershell
+   pnpm db:bootstrap-roles
+   ```
+
+   This creates or alters `stockflow_runtime` with `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`, revokes all database privileges, grants `CONNECT` on the application database, and leaves table/schema/function grants to migrations.
+4. Apply migrations as the owner/migration role:
+
+   ```powershell
+   pnpm db:migrate
+   pnpm db:status
+   ```
+
+   `db:migrate` runs `prisma migrate deploy` against `MIGRATION_DATABASE_URL`. It must not use the runtime role.
+5. Start the API with `DATABASE_URL` using `stockflow_runtime`. The runtime role must not own tables and must not be able to read `_prisma_migrations`.
+
+If a previous migration was attempted before the runtime role existed, fix the cause by running `pnpm db:bootstrap-roles` and then re-running `pnpm db:migrate`; do not paper over missing grants with ad hoc production SQL, because fresh environments and tests apply only migration SQL.
+
+### Test database
+
+`pnpm test:integration` performs the bootstrap first, then `scripts/prepare-test-db.mjs` verifies `stockflow_runtime` exists, recreates the isolated database whose name must end in `_test` from `template0` owned by the owner/migration role, grants `CONNECT` to `stockflow_runtime`, and applies all migrations as owner. `TEST_MIGRATION_DATABASE_URL` and `TEST_DATABASE_URL` must point at that test database's owner and runtime roles respectively. If the runtime role is absent, test database preparation fails with an explicit instruction to run `db:bootstrap-roles`.
+
+## Rule for every future migration
+
+**Every migration that creates, alters or drops an object must `GRANT`/`REVOKE` explicitly for `stockflow_runtime` in the migration SQL.** Do not rely on default privileges or manual post-deploy grants.
+
+- New tables are owned by the owner/migration role and have no runtime privileges until granted. Grant only the reviewed minimum (`SELECT`, `INSERT`, `UPDATE`, `DELETE`) per table; never `ALL PRIVILEGES`, `TRUNCATE`, or `CREATE` on schema `public`.
+- Retained identity/account tables (`Organization`, `OrganizationSettings`, `AppUser`, `PlatformAdmin`) intentionally have no runtime `DELETE`. `Permission` is runtime read-only. `AuditLog` is runtime `SELECT, INSERT` only. `_prisma_migrations` must remain owner-only.
+- New identity/serial columns create sequences that runtime cannot use by default. Add explicit `GRANT USAGE, SELECT ON SEQUENCE ... TO stockflow_runtime` only where runtime inserts require it.
+- New functions/procedures: PostgreSQL grants `EXECUTE` to `PUBLIC` by default. Explicitly `REVOKE ALL ... FROM PUBLIC` and grant `EXECUTE` to `stockflow_runtime` only for functions the runtime legitimately calls (for example CHECK helper functions). Trigger functions run in the invoking statement context and must follow the security/search_path conventions used by DB-1.
+- New schema-level objects (views, materialized views, types, domains, enum additions) need their own explicit grants where runtime uses them.
+- Permission catalog additions are inserted by migration SQL; the DB-1 `ORG_ADMIN` synchronization triggers grant new catalog permissions to every existing `ORG_ADMIN` role automatically. Do not manually insert `RolePermission` rows per tenant in migrations.
+- Prisma does not generate grants or custom SQL objects. Review the generated migration, then append reviewed `REVOKE`/`GRANT` and custom SQL (checks, triggers, functions) in the same migration. Never edit an already-applied migration; add a new reviewed migration.
+- Update privilege/append-only integration tests (for example `EXPECTED_RUNTIME_PRIVILEGES` and denial checks) for every new table or changed grant in the same change.
+- Validate each migration on a fresh test database (via `pnpm test:integration`, which applies the complete migration chain from empty) and verify `pnpm verify` before deployment.
