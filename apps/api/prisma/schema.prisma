@@ -1,0 +1,13 @@
+// StockFlow 360 Prisma schema.
+// DB-0 contains no business models by design. Domain models begin with DB-1.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}

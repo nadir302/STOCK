@@ -1,0 +1,7 @@
+{
+  "name": "@stockflow/web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "StockFlow 360 web application (reserved; initialized in a later phase)",
+  "license": "UNLICENSED"
+}

@@ -1,0 +1,27 @@
+{
+  "name": "stockflow-360",
+  "version": "0.1.0",
+  "private": true,
+  "description": "StockFlow 360 enterprise inventory, manufacturing and supply chain platform",
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@11.8.0",
+  "engines": {
+    "node": ">=24.11.0 <25",
+    "pnpm": "11.8.0"
+  },
+  "scripts": {
+    "db:up": "docker compose up -d --wait postgres",
+    "db:down": "docker compose down",
+    "db:logs": "docker compose logs -f postgres",
+    "db:ps": "docker compose ps",
+    "prisma:generate": "pnpm --filter @stockflow/api prisma:generate",
+    "prisma:validate": "pnpm --filter @stockflow/api prisma:validate",
+    "db:migrate": "pnpm --filter @stockflow/api db:migrate",
+    "db:status": "pnpm --filter @stockflow/api db:status",
+    "build": "pnpm --filter @stockflow/api build",
+    "typecheck": "pnpm --filter @stockflow/api typecheck",
+    "test": "pnpm --filter @stockflow/api test",
+    "test:integration": "pnpm --filter @stockflow/api test:integration",
+    "verify": "pnpm prisma:validate && pnpm typecheck && pnpm test && pnpm test:integration && pnpm build"
+  }
+}
