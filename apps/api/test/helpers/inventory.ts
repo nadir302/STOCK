@@ -392,3 +392,82 @@ export async function expectZeroReconciliation(
     );
   }
 }
+
+
+export const DB3B_PERMISSIONS = [
+  ...INVENTORY_PERMISSIONS,
+  'inventory.adjust',
+  'inventory.approve_adjustment',
+  'inventory.count',
+] as const;
+
+export async function createStockAdjustment(db: DbClient, input: {
+  orgId: string; actorId: string; key: string; hash: string; operation?: string;
+  productId: string; warehouseId: string; locationId: string; lotId?: string | null;
+  state?: 'ON_HAND'|'QUARANTINED'; quantityDelta: string|number; reasonCode: string; note?: string|null;
+}): Promise<string> {
+  const r = await db.query<{id:string}>(`SELECT public."create_stock_adjustment"($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::public."MovementState",$11,$12,$13) AS id`,
+    [input.orgId,input.actorId,input.operation ?? 'adjustment.create',input.key,input.hash,input.productId,input.warehouseId,input.locationId,input.lotId??null,input.state??'ON_HAND',String(input.quantityDelta),input.reasonCode,input.note??null]);
+  if(!r.rows[0]?.id) throw new Error('create_stock_adjustment returned no id');
+  return r.rows[0].id;
+}
+export async function approveStockAdjustment(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;adjustmentId:string;operation?:string;}): Promise<string> {
+  const r = await db.query<{id:string}>(`SELECT public."approve_stock_adjustment"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'adjustment.approve',input.key,input.hash,input.adjustmentId]);
+  if(!r.rows[0]?.id) throw new Error('approve_stock_adjustment returned no id');
+  return r.rows[0].id;
+}
+export async function postStockAdjustment(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;adjustmentId:string;operation?:string;}): Promise<string> {
+  const r = await db.query<{id:string}>(`SELECT public."post_stock_adjustment"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'adjustment.post',input.key,input.hash,input.adjustmentId]);
+  if(!r.rows[0]?.id) throw new Error('post_stock_adjustment returned no id');
+  return r.rows[0].id;
+}
+export async function createInventoryCount(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;warehouseId:string;operation?:string;}): Promise<string> {
+  const r = await db.query<{id:string}>(`SELECT public."create_inventory_count"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'count.create',input.key,input.hash,input.warehouseId]);
+  if(!r.rows[0]?.id) throw new Error('create_inventory_count returned no id');
+  return r.rows[0].id;
+}
+export async function addInventoryCountLine(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;countId:string;productId:string;locationId:string;lotId?:string|null;bucket?:'UNQUARANTINED'|'QUARANTINED';expectedQuantity?:string|number;operation?:string;}): Promise<string> {
+  const r = await db.query<{id:string}>(`SELECT public."add_inventory_count_line"($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::public."CountBucket",$11) AS id`,[input.orgId,input.actorId,input.operation ?? 'count.add_line',input.key,input.hash,input.countId,input.productId,input.locationId,input.lotId??null,input.bucket??'UNQUARANTINED',String(input.expectedQuantity ?? 0)]);
+  if(!r.rows[0]?.id) throw new Error('add_inventory_count_line returned no id');
+  return r.rows[0].id;
+}
+export async function recordInventoryCountLine(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;countLineId:string;countedQuantity:string|number;operation?:string;}): Promise<string> {
+  const r = await db.query<{id:string}>(`SELECT public."record_inventory_count_line"($1,$2,$3,$4,$5,$6,$7) AS id`,[input.orgId,input.actorId,input.operation ?? 'count.record',input.key,input.hash,input.countLineId,String(input.countedQuantity)]);
+  if(!r.rows[0]?.id) throw new Error('record_inventory_count_line returned no id');
+  return r.rows[0].id;
+}
+export async function submitInventoryCount(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;countId:string;operation?:string;}): Promise<string> {
+  const r = await db.query<{id:string}>(`SELECT public."submit_inventory_count"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'count.submit',input.key,input.hash,input.countId]);
+  if(!r.rows[0]?.id) throw new Error('submit_inventory_count returned no id');
+  return r.rows[0].id;
+}
+export async function approveInventoryCount(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;countId:string;operation?:string;}): Promise<string> {
+  const r = await db.query<{id:string}>(`SELECT public."approve_inventory_count"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'count.approve',input.key,input.hash,input.countId]);
+  if(!r.rows[0]?.id) throw new Error('approve_inventory_count returned no id');
+  return r.rows[0].id;
+}
+export async function postInventoryCount(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;countId:string;operation?:string;}): Promise<string> {
+  const r = await db.query<{id:string}>(`SELECT public."post_inventory_count"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'count.post',input.key,input.hash,input.countId]);
+  if(!r.rows[0]?.id) throw new Error('post_inventory_count returned no id');
+  return r.rows[0].id;
+}
+export async function createTransferDiscrepancy(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;transferGroupId:string;productId:string;lotId?:string|null;quantity:string|number;resolutionNote?:string|null;operation?:string;}): Promise<string> {
+  const r = await db.query<{id:string}>(`SELECT public."create_transfer_discrepancy"($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS id`,[input.orgId,input.actorId,input.operation ?? 'discrepancy.create',input.key,input.hash,input.transferGroupId,input.productId,input.lotId??null,String(input.quantity),input.resolutionNote??null]);
+  if(!r.rows[0]?.id) throw new Error('create_transfer_discrepancy returned no id');
+  return r.rows[0].id;
+}
+export async function decideTransferDiscrepancy(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;discrepancyId:string;approve:boolean;resolutionNote?:string|null;operation?:string;}): Promise<string> {
+  const r = await db.query<{id:string}>(`SELECT public."decide_transfer_discrepancy"($1,$2,$3,$4,$5,$6,$7,$8) AS id`,[input.orgId,input.actorId,input.operation ?? 'discrepancy.decide',input.key,input.hash,input.discrepancyId,input.approve,input.resolutionNote??null]);
+  if(!r.rows[0]?.id) throw new Error('decide_transfer_discrepancy returned no id');
+  return r.rows[0].id;
+}
+export async function cancelTransferDiscrepancy(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;discrepancyId:string;operation?:string;}): Promise<string> {
+  const r = await db.query<{id:string}>(`SELECT public."cancel_transfer_discrepancy"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'discrepancy.cancel',input.key,input.hash,input.discrepancyId]);
+  if(!r.rows[0]?.id) throw new Error('cancel_transfer_discrepancy returned no id');
+  return r.rows[0].id;
+}
+export async function resolveTransferDiscrepancy(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;discrepancyId:string;resolutionKind:'RETURN'|'WRITE_OFF';quantity:string|number;destinationLocationId?:string|null;destinationState?:'ON_HAND'|'QUARANTINED';note?:string|null;operation?:string;}): Promise<string> {
+  const r = await db.query<{id:string}>(`SELECT public."resolve_transfer_discrepancy"($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::public."MovementState",$11) AS id`,[input.orgId,input.actorId,input.operation ?? 'discrepancy.resolve',input.key,input.hash,input.discrepancyId,input.resolutionKind,String(input.quantity),input.destinationLocationId??null,input.destinationState??'ON_HAND',input.note??null]);
+  if(!r.rows[0]?.id) throw new Error('resolve_transfer_discrepancy returned no id');
+  return r.rows[0].id;
+}

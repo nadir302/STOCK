@@ -86,3 +86,13 @@ pnpm db:generate-migration <snake_case_name>
 3. Apply with `prisma migrate deploy` (`pnpm db:migrate`) and prove the full chain on a fresh database via `pnpm test:integration` (which recreates `stockflow_test` from `template0` and applies every migration as owner).
 - Update privilege/append-only integration tests (for example `EXPECTED_RUNTIME_PRIVILEGES` and denial checks) for every new table or changed grant in the same change.
 - Validate each migration on a fresh test database (via `pnpm test:integration`, which applies the complete migration chain from empty) and verify `pnpm verify` before deployment.
+
+
+## DB-3b inventory adjustments / counts / transfer discrepancies
+
+- Migration: `apps/api/prisma/migrations/20261216134318_db3b_adjustments_counts_discrepancies/migration.sql` (additive; extends DB-3a). Apply via `pnpm db:migrate` as owner after a fresh backup.
+- New tables (runtime SELECT only, no runtime DML): `StockAdjustment`, `InventoryCount`, `InventoryCountLine`, `TransferDiscrepancy`.
+- Public runtime EXECUTE (REVOKE ALL FROM PUBLIC): `create/approve/post_stock_adjustment`, `submit/reject_stock_adjustment`, `create/add_inventory_count_line/record/submit/approve/post_inventory_count`, `create/decide/cancel/resolve_transfer_discrepancy`.
+- Internal (no runtime EXECUTE): `inventory_assert_org_active`, `inventory_transfer_residue_for_group`, `enforce_approval_separation`, count/adjustment/discrepancy guard triggers, replaced internal `inventory_apply_movement`.
+- Security model unchanged: SECURITY DEFINER functions pinned to `search_path = pg_catalog, public`; actor/org/permission checks inside definer functions; idempotency + audit required.
+- Invariants: D25 prevents adjustments below reserved/quarantined (after lock, before UPDATE); count variance uses `counted - (snapshot + effects in (snapshotAt,countedAt])` and post-posting invariant `balance = counted + effects after countedAt` excluding own adjustments; discrepancy resolution uses transfer residue (RETURN/WRITE_OFF), A5 destination rules, serial transitions preserved.

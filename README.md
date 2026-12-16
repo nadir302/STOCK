@@ -2,9 +2,9 @@
 
 Enterprise inventory, manufacturing, and supply chain management platform.
 
-**Current milestone: DB-3a - Inventory Ledger Core.**
+**Current milestone: DB-3b - Adjustments, Counts, Transfer Discrepancies (DB-3a baseline retained).**
 
-DB-0 established the workspace, local PostgreSQL, Prisma migration harness, and database-backed health check. DB-1 adds the tenant and access foundation: organizations, settings, sites, departments, users, roles, a global permission catalog, platform administrators, an append-only audit log with a flat-allow-list `AuditService`, a non-owner runtime database role, and the `AccessService` authentication/effective-permissions policy. DB-2 adds the catalog and warehouse foundation: tenant-owned units of measure, hierarchical product categories, products (`productType`, independent lot/serial tracking flags, stock-level hints, specifications) with SKU immutability and stock-evidence identity locking, warehouses/sites with auto-created `DEFAULT` zones, typed storage locations with same-zone parent hierarchies, and lot/serial registries with per-product uniqueness. DB-3a adds the inventory ledger core (balances/movements/reservations/idempotency, reviewed SECURITY DEFINER posting functions, runtime-execute-only public mutation/query surface, reconciliation views/helpers, and DEF-14..18/serial/A4 rules) with **no DB-3b adjustments/counts/discrepancy resolution** and **no HTTP inventory/auth endpoints** yet.
+DB-0 established the workspace, local PostgreSQL, Prisma migration harness, and database-backed health check. DB-1 adds the tenant and access foundation: organizations, settings, sites, departments, users, roles, a global permission catalog, platform administrators, an append-only audit log with a flat-allow-list `AuditService`, a non-owner runtime database role, and the `AccessService` authentication/effective-permissions policy. DB-2 adds the catalog and warehouse foundation: tenant-owned units of measure, hierarchical product categories, products (`productType`, independent lot/serial tracking flags, stock-level hints, specifications) with SKU immutability and stock-evidence identity locking, warehouses/sites with auto-created `DEFAULT` zones, typed storage locations with same-zone parent hierarchies, and lot/serial registries with per-product uniqueness. DB-3a adds the inventory ledger core (balances/movements/reservations/idempotency, reviewed SECURITY DEFINER posting functions, runtime-execute-only public mutation/query surface, reconciliation views/helpers, and DEF-14..18/serial/A4 rules). DB-3b adds adjustments, inventory counts, and transfer discrepancy resolution (reviewed SECURITY DEFINER functions, SoD, D25/count-variance invariants, runtime SELECT-only on new tables, no runtime DML, no DB-4, no HTTP inventory/auth endpoints yet).
 
 ## Verified toolchain
 
@@ -203,3 +203,11 @@ Prisma 8 is currently published as a release candidate. Do not accept its update
 - `apps/web` is an empty workspace placeholder; Next.js is not initialized.
 - No CI pipeline, deployment configuration, backup automation, or observability stack is configured yet.
 - Prisma's relation-loading query plans through `@prisma/adapter-pg` emit a non-fatal `pg` deprecation warning (`client.query()` while a query is already executing) from the adapter itself; it does not fail tests or requests. Under pinned `pg@8.23.1` the calls remain FIFO-queued on one connection; no stable adapter fix exists yet (dev `7.11.0-dev.18` has serialization), and `pg@9` would remove the queue. See [investigation](docs/investigations/pg-adapter-deprecation-warning.md).
+
+
+## DB-3b adjustments, counts, transfer discrepancies
+
+- Migration: `apps/api/prisma/migrations/20261216134318_db3b_adjustments_counts_discrepancies/migration.sql` (additive over DB-3a).
+- Public runtime EXECUTE (no PUBLIC grants): adjustment create/submit/approve/reject/post; count create/add-line/record/submit/approve/post; discrepancy create/decide/cancel/resolve. Internal helpers/guards are not runtime-executable.
+- Runtime has `SELECT` only on `StockAdjustment`, `InventoryCount`, `InventoryCountLine`, `TransferDiscrepancy`; no runtime table DML.
+- Invariants: D25 (`adjustment_below_reserved` / `adjustment_below_quarantined`) after lock/before UPDATE; count variance `counted - (snapshot + effects in (snapshotAt,countedAt])`; post-posting invariant `balance = counted + effects after countedAt` excluding own adjustments; SoD for approvals; reversal exclusion for adjustment/countLine/discrepancy-linked movements.

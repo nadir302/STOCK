@@ -24,6 +24,9 @@ const EXPECTED_PERMISSION_CODES = [
   'audit.read',
   'departments.manage',
   'departments.read',
+  'inventory.adjust',
+  'inventory.approve_adjustment',
+  'inventory.count',
   'inventory.create_movement',
   'inventory.manage_reservations',
   'inventory.read',
@@ -65,12 +68,14 @@ describe('DB-1 schema, catalog and relational integrity (integration)', () => {
 
     it('creates all DB-1 tables alongside the Prisma migrations table', async () => {
       // DB-2 adds its eight catalog/warehouse tables to the same application
-      // table set (asserted in detail by the DB-2 specs).
+      // table set (asserted in detail by the DB-2 specs). DB-3b adds adjustment/count/discrepancy tables.
       const applicationTables = [
         'AppUser',
         'AuditLog',
         'Department',
         'IdempotencyRecord',
+        'InventoryCount',
+        'InventoryCountLine',
         'Organization',
         'OrganizationSettings',
         'Permission',
@@ -82,12 +87,14 @@ describe('DB-1 schema, catalog and relational integrity (integration)', () => {
         'Role',
         'RolePermission',
         'Site',
+        'StockAdjustment',
         'StockBalance',
         'StockMovement',
         'StockMovementSerial',
         'StockReservation',
         'StockReservationEvent',
         'StorageLocation',
+        'TransferDiscrepancy',
         'UnitOfMeasure',
         'UserRole',
         'Warehouse',
