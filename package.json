@@ -18,6 +18,7 @@
     "prisma:validate": "pnpm --filter @stockflow/api prisma:validate",
     "db:bootstrap-roles": "pnpm --filter @stockflow/api db:bootstrap-roles",
     "db:migrate": "pnpm --filter @stockflow/api db:migrate",
+    "db:generate-migration": "pnpm --filter @stockflow/api db:generate-migration",
     "db:status": "pnpm --filter @stockflow/api db:status",
     "build": "pnpm --filter @stockflow/api build",
     "typecheck": "pnpm --filter @stockflow/api typecheck",

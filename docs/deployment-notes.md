@@ -58,5 +58,30 @@ If a previous migration was attempted before the runtime role existed, fix the c
 - New schema-level objects (views, materialized views, types, domains, enum additions) need their own explicit grants where runtime uses them.
 - Permission catalog additions are inserted by migration SQL; the DB-1 `ORG_ADMIN` synchronization triggers grant new catalog permissions to every existing `ORG_ADMIN` role automatically. Do not manually insert `RolePermission` rows per tenant in migrations.
 - Prisma does not generate grants or custom SQL objects. Review the generated migration, then append reviewed `REVOKE`/`GRANT` and custom SQL (checks, triggers, functions) in the same migration. Never edit an already-applied migration; add a new reviewed migration.
+- **Generate migrations with the migrate-diff workflow below, not `prisma migrate dev`.**
+
+### Generating a migration (migrate-diff workflow)
+
+`prisma migrate dev` cannot be used in this repository: it replays all migrations on a shadow database, and the DB-1 migration (`20261215193950_db1_organization_access`) revokes/grants privileges on `_prisma_migrations` before Prisma creates that table in the shadow database, so replay fails with `P3006`/`P3018` (SQLSTATE `42P01`, `relation "_prisma_migrations" does not exist`). This is a known, documented constraint — not a reason to edit the applied DB-1 migration.
+
+Instead, generate the delta with `prisma migrate diff`, which is read-only against the development datasource:
+
+```powershell
+# 1. Edit apps/api/prisma/schema.prisma, then validate:
+pnpm prisma:validate
+
+# 2. Preview the generated SQL without creating files:
+pnpm db:generate-migration <snake_case_name> --dry-run
+
+# 3. Create the migration file (UTC timestamp prefix, refuses to overwrite):
+pnpm db:generate-migration <snake_case_name>
+#    -> apps/api/prisma/migrations/<timestamp>_<name>/migration.sql
+```
+
+`apps/api/scripts/generate-migration.mjs` wraps `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` (datasource = `MIGRATION_DATABASE_URL`, i.e. the dev DB migrated to the last applied migration). It never applies anything. After generation:
+
+1. **Review every generated statement.** The development datasource must already be at the previous migration (`pnpm db:migrate` first), otherwise the diff includes unrelated drift.
+2. **Append reviewed custom SQL** in a marked section (functions, CHECKs, triggers, partial indexes, views, seeds, explicit `GRANT`/`REVOKE` for runtime as required above). Partial indexes, views, and generated columns exist only in custom SQL — Prisma does not model them, so future diffs will propose dropping them. **Revert those drops when reviewing future generated diffs.**
+3. Apply with `prisma migrate deploy` (`pnpm db:migrate`) and prove the full chain on a fresh database via `pnpm test:integration` (which recreates `stockflow_test` from `template0` and applies every migration as owner).
 - Update privilege/append-only integration tests (for example `EXPECTED_RUNTIME_PRIVILEGES` and denial checks) for every new table or changed grant in the same change.
 - Validate each migration on a fresh test database (via `pnpm test:integration`, which applies the complete migration chain from empty) and verify `pnpm verify` before deployment.
