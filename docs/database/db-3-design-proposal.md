@@ -412,6 +412,8 @@ Worked example (500 out, 490 in): residue `10`; a discrepancy for `10` returns `
 
 Single line (D11): balance keys, `quantityDelta Decimal(18,6) <> 0` (signed), `reasonCode` enum `{EXPIRY, DAMAGE, THEFT, COUNT_VARIANCE, DATA_CORRECTION, OTHER}` mandatory, `note` mandatory when `OTHER`, `status {DRAFT, PENDING_APPROVAL, APPROVED, REJECTED, POSTED}`, `createdByUserId`, `approvedByUserId`/`approvedAt` (SoD enforced by trigger and function), `postedAt`, `movementId` with partial unique index (post at most once). Every transition is a function (§8.2). Posting applies exactly one `ADJUSTMENT` movement linked by `adjustmentId`; no other path may change balances for corrections.
 
+> **DB-3b implementation note (additive, DEF-23):** In the DB-3b implementation, `submit_stock_adjustment` is a minimal idempotent audit-recording transition that keeps the adjustment in `DRAFT` (it does not realize the `PENDING_APPROVAL` state transition shown above). `approve_stock_adjustment` / `post_stock_adjustment` / SoD / D25 behavior is implemented and tested as specified. The `PENDING_APPROVAL` transition is deferred; either realize it or amend this status model in a later follow-up (see `docs/backlog-deferred-tests.md` DEF-23).
+
 **Negative adjustment that would go below `reserved` (D25).** Rejected with `23514 adjustment_below_reserved`, because the CHECK would otherwise fail with a generic error and the operator needs an actionable message. The operator must first release/reduce the reservation (`release_stock_reservation` / consume) or adjust a different key. For a quarantined decrease, `quarantined < d` is rejected as `adjustment_below_quarantined`. Positive adjustments are always allowed (DEF-15 still blocks inactive master data).
 
 ### 11.2 InventoryCount
