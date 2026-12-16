@@ -195,12 +195,14 @@ export async function createReservation(
     locationId: string;
     lotId?: string | null;
     quantity: string | number;
+    businessReferenceType?: string | null;
+    businessReferenceId?: string | null;
     expiresAt?: string | null;
   },
 ): Promise<string> {
   const result = await db.query<{ id: string }>(
     `SELECT public."create_stock_reservation"(
-       $1, $2, $3, $4, $5, $6, $7, $8, $9, NULL, NULL, $10::timestamptz
+       $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::timestamptz
      ) AS id`,
     [
       input.orgId,
@@ -212,6 +214,8 @@ export async function createReservation(
       input.locationId,
       input.lotId ?? null,
       String(input.quantity),
+      input.businessReferenceType ?? null,
+      input.businessReferenceId ?? null,
       input.expiresAt ?? null,
     ],
   );
@@ -540,4 +544,87 @@ export async function postGoodsReceipt(db: DbClient, input: {orgId:string;actorI
 export async function reverseGoodsReceipt(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;goodsReceiptId:string;operation?:string;}) {
   const r = await db.query<{id:string}>(`SELECT public."reverse_goods_receipt"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'reverse_goods_receipt',input.key,input.hash,input.goodsReceiptId]);
   if(!r.rows[0]?.id) throw new Error('reverse_goods_receipt returned no id'); return r.rows[0].id;
+}
+
+export const DB5_PERMISSIONS = [
+  ...DB4_PERMISSIONS,
+  'sales.read',
+  'sales.manage_customer',
+  'sales.create_order',
+  'sales.approve_order',
+  'sales.ship',
+  'sales.cancel_order',
+] as const;
+
+export interface SalesOrderLineInput {
+  productId: string;
+  orderedQuantity: string | number;
+  sourceWarehouseId: string;
+  sourceStorageLocationId: string;
+  overShipmentTolerance?: string | number;
+  unitPrice?: string | number | null;
+  currencyCode?: string | null;
+  requestedDate?: string | null;
+  note?: string | null;
+  lineNo?: number;
+}
+
+export async function createCustomer(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;code:string;name:string;operation?:string;contactName?:string|null;currencyCode?:string|null;}) {
+  const r = await db.query<{id:string}>(`SELECT public."create_customer"($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) AS id`,
+    [input.orgId,input.actorId,input.operation ?? 'create_customer',input.key,input.hash,input.code,input.name,input.contactName ?? null,null,null,null,input.currencyCode ?? null,null]);
+  if(!r.rows[0]?.id) throw new Error('create_customer returned no id'); return r.rows[0].id;
+}
+export async function updateCustomerStatus(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;customerId:string;name:string;status:'ACTIVE'|'INACTIVE';operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."update_customer"($1,$2,$3,$4,$5,$6,$7,$8::public."CustomerStatus",$9,$10,$11,$12,$13,$14) AS id`,
+    [input.orgId,input.actorId,input.operation ?? 'update_customer',input.key,input.hash,input.customerId,input.name,input.status,null,null,null,null,null,null]);
+  if(!r.rows[0]?.id) throw new Error('update_customer returned no id'); return r.rows[0].id;
+}
+export async function createSalesOrder(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;customerId:string;soNumber:string;lines:SalesOrderLineInput[];note?:string|null;operation?:string;}) {
+  const lines = input.lines.map((l) => ({
+    ...l,
+    orderedQuantity: String(l.orderedQuantity),
+    overShipmentTolerance: l.overShipmentTolerance == null ? undefined : String(l.overShipmentTolerance),
+    unitPrice: l.unitPrice == null ? undefined : String(l.unitPrice),
+  }));
+  const r = await db.query<{id:string}>(`SELECT public."create_sales_order"($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9) AS id`,
+    [input.orgId,input.actorId,input.operation ?? 'create_sales_order',input.key,input.hash,input.customerId,input.soNumber,JSON.stringify(lines),input.note ?? null]);
+  if(!r.rows[0]?.id) throw new Error('create_sales_order returned no id'); return r.rows[0].id;
+}
+export async function submitSalesOrder(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;soId:string;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."submit_sales_order"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'submit_sales_order',input.key,input.hash,input.soId]);
+  if(!r.rows[0]?.id) throw new Error('submit_sales_order returned no id'); return r.rows[0].id;
+}
+export async function approveSalesOrder(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;soId:string;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."approve_sales_order"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'approve_sales_order',input.key,input.hash,input.soId]);
+  if(!r.rows[0]?.id) throw new Error('approve_sales_order returned no id'); return r.rows[0].id;
+}
+export async function rejectSalesOrder(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;soId:string;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."reject_sales_order"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'reject_sales_order',input.key,input.hash,input.soId]);
+  if(!r.rows[0]?.id) throw new Error('reject_sales_order returned no id'); return r.rows[0].id;
+}
+export async function cancelSalesOrder(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;soId:string;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."cancel_sales_order"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'cancel_sales_order',input.key,input.hash,input.soId]);
+  if(!r.rows[0]?.id) throw new Error('cancel_sales_order returned no id'); return r.rows[0].id;
+}
+export async function createSalesShipment(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;salesOrderId:string;shipmentNumber:string;note?:string|null;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."create_sales_shipment"($1,$2,$3,$4,$5,$6,$7,$8) AS id`,
+    [input.orgId,input.actorId,input.operation ?? 'create_sales_shipment',input.key,input.hash,input.salesOrderId,input.shipmentNumber,input.note ?? null]);
+  if(!r.rows[0]?.id) throw new Error('create_sales_shipment returned no id'); return r.rows[0].id;
+}
+export async function recordShipmentLine(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;shipmentId:string;soLineId:string;lineNo:number;shippedQuantity:string|number;sourceState?:'ON_HAND'|'QUARANTINED';lotId?:string|null;reservationId?:string|null;serialIds?:string[]|null;note?:string|null;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."record_shipment_line"($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::public."MovementState",$11,$12,$13::uuid[],$14) AS id`,
+    [input.orgId,input.actorId,input.operation ?? 'record_shipment_line',input.key,input.hash,input.shipmentId,input.soLineId,input.lineNo,String(input.shippedQuantity),input.sourceState ?? 'ON_HAND',input.lotId ?? null,input.reservationId ?? null,input.serialIds ?? null,input.note ?? null]);
+  if(!r.rows[0]?.id) throw new Error('record_shipment_line returned no id'); return r.rows[0].id;
+}
+export async function submitSalesShipment(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;shipmentId:string;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."submit_sales_shipment"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'submit_sales_shipment',input.key,input.hash,input.shipmentId]);
+  if(!r.rows[0]?.id) throw new Error('submit_sales_shipment returned no id'); return r.rows[0].id;
+}
+export async function postSalesShipment(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;shipmentId:string;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."post_sales_shipment"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'post_sales_shipment',input.key,input.hash,input.shipmentId]);
+  if(!r.rows[0]?.id) throw new Error('post_sales_shipment returned no id'); return r.rows[0].id;
+}
+export async function reverseSalesShipment(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;shipmentId:string;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."reverse_sales_shipment"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'reverse_sales_shipment',input.key,input.hash,input.shipmentId]);
+  if(!r.rows[0]?.id) throw new Error('reverse_sales_shipment returned no id'); return r.rows[0].id;
 }

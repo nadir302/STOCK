@@ -45,3 +45,39 @@ Items below are DB-1/DB-2 acceptance or hardening tests that are intentionally *
 - **Decision context:** D5 defines `GoodsReceipt.status` as `{DRAFT, POSTED, REVERSED}` only (no `PENDING_APPROVAL` / no `SUBMITTED` state). `submit_goods_receipt` is therefore implemented as an idempotent audit marker (`purchasing.receipt.submitted`) with no status change and no stock side effects.
 - **Deferred follow-up:** If a submitted/pending-approval receipt state is wanted later, amend D5 (and migration/guards/tests) in a dedicated reviewed migration; do not silently add a status value.
 - **Impact:** No DB-3 invariant impact; DRAFT receipt remains postable; posting/reversal semantics unchanged.
+
+
+## DEF-25 - SalesOrder CLOSED has no public transition in DB-5a
+
+- **Source:** DB-5a (Sales outbound) implementation, 2026-12-16.
+- **Decision context:** `SalesOrderStatus` includes `CLOSED` and the SO guard allows `SHIPPED -> CLOSED`, but none of the twelve approved DB-5a operations sets it (same administrative state as DB-4 PO `CLOSED`).
+- **Deferred follow-up:** If closing is a real workflow, add a reviewed `close_sales_order` operation (design D-item + migration/guard/tests) in a later slice; do not set CLOSED implicitly from posting.
+- **Impact:** No inventory invariant impact; `SHIPPED` remains the terminal public state in DB-5a.
+
+## DEF-26 - Outbound lot/serial are validated, not auto-created
+
+- **Source:** DB-5a implementation, 2026-12-16.
+- **Decision context:** DB-4 inbound auto-creates lots/serials when absent (D7/D13). Outbound ISSUE cannot manufacture a lot or serial: `record_shipment_line` requires an existing lot for lot-tracked products and a complete IN_STOCK/RETURNED serial list for serial-tracked products.
+- **Deferred follow-up:** If a picking/serialization workflow needs generated outbound serials or lot selection strategy (FEFO), design it explicitly in a later slice; do not weaken the validation.
+- **Impact:** D13 "resolve" is implemented; "create" remains inbound-only.
+
+## DEF-27 - SalesOrderLineReservation linked at shipment-line recording
+
+- **Source:** DB-5a implementation, 2026-12-16.
+- **Decision context:** DB-5a does not add a new reservation operation (the twelve D16 operations are fixed). Reservation create/release/expire stay on DB-3 public functions; the 1:1 `SalesOrderLineReservation` join is created/updated by `record_shipment_line` when a `reservationId` is supplied.
+- **Deferred follow-up:** If reservation must be linked before picking (e.g. at SO approval), add a reviewed sales reservation function/D-item in a later slice.
+- **Impact:** No change to DB-3 reservation ledger or `reserved = SUM(events)` invariant.
+
+## DEF-28 - Reserved-line ISSUE uses DB-3 consume operation namespace
+
+- **Source:** DB-5a implementation, 2026-12-16.
+- **Decision context:** `post_sales_shipment` posts reserved lines through DB-3 `consume_stock_reservation` (required so reservation events and `reservedQuantity` stay consistent). Those movements carry `operation='consume_reservation'` and DB-3 legNo 0; the document-level `post_sales_shipment` claim is the outer idempotency boundary and a deterministic per-leg inner key is derived from it.
+- **Deferred follow-up:** If a future design wants a single operation namespace for all shipment legs, DB-3 consume would need an operation parameter (reviewed DB-3 change), not a DB-5 workaround.
+- **Impact:** D6/D16 document idempotency and namespace barrier remain intact; traceability is via `SalesShipmentLine.movementId`.
+
+## DEF-29 - create_sales_order creates header+lines atomically (no add-line function)
+
+- **Source:** DB-5a implementation, 2026-12-16.
+- **Decision context:** The approved twelve DB-5a operations include `create_sales_order` but no `add_sales_order_line`; lines are supplied as a JSON array and validated/inserted atomically.
+- **Deferred follow-up:** If incremental order editing is needed, add a reviewed D-item and operation in a later slice.
+- **Impact:** No inventory invariant impact.

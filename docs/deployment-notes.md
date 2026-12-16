@@ -108,3 +108,17 @@ pnpm db:generate-migration <snake_case_name>
 - D18: `GoodsReceipt`/line immutable once POSTED/REVERSED (trigger guard `receipt_immutable`); only POSTED->REVERSED transition inside `reverse_goods_receipt`.
 - D5/DEF-24: `submit_goods_receipt` is audit-only (no status transition); receipt statuses `{DRAFT,POSTED,REVERSED}`.
 - Reconciliation: `reconcile_stock_balances(NULL)` must return zero drift after migration.
+
+
+## DB-5a sales outbound (additive)
+
+- Migration: `20261216195031_db5a_sales_outbound` (additive). Fresh-chain proof on `stockflow_test` before dev; dev migration via `pnpm db:migrate` (owner), never `prisma migrate dev`.
+- New tables (runtime SELECT only, no runtime DML): `Customer`, `SalesOrder`, `SalesOrderLine`, `SalesOrderLineReservation`, `SalesShipment`, `SalesShipmentLine`, `SalesShipmentLineSerial`.
+- New public definer surface (PUBLIC revoked, EXECUTE to `stockflow_runtime` only): `create/update_customer`, `create/submit/approve/reject/cancel_sales_order`, `create_sales_shipment`, `record_shipment_line`, `submit/post/reverse_sales_shipment`. Internal helpers/guards (`sales_lock_so`, `sales_recompute_order_status`, `sales_link_reservation`, four guard triggers) have no runtime EXECUTE.
+- SO advisory lock class `so` (ordinal 10, after `po` 9): `so:<org>:<soId>` via `pg_advisory_xact_lock(hashtext('so'), ...)`; SO lifecycle takes the SO lock, shipment post/reverse takes SO lock then DB-3 balance locks.
+- D5/D6/D7: `StockReservation` reuse with `businessReferenceType='SALES_ORDER'`, `businessReferenceId=salesOrderId`; `SalesOrderLineReservation` 1:1; shipment lines carry nullable `reservationId`; reserved lines consume via DB-3 `consume_stock_reservation` (partial allowed); cancel requires no posted shipment and no ACTIVE reservation (explicit `release_stock_reservation` first); reversal never unconsumes (DB-3 D21 mirror).
+- D6/D16: `post_sales_shipment`/`reverse_sales_shipment` use `operation='post_sales_shipment'/'reverse_sales_shipment'` + stable `legNo` for directly posted lines; namespace barrier vs `post_movement`/`reverse_movement`.
+- D8/D22: over-shipment guard `so_over_shipment` (tolerance default 0 per line); shipment source `ON_HAND` only (QUARANTINED rejected; QUARANTINE_RELEASE first).
+- D18: `SalesShipment`/line immutable once POSTED/REVERSED (`shipment_immutable`); only POSTED->REVERSED inside `reverse_sales_shipment`.
+- D19/D20/D21/D22 notes for DB-5b: see the design proposal revision 1.2; DB-5b (returns) is not implemented.
+- Reconciliation: `reconcile_stock_balances(NULL)` must return zero drift after migration.

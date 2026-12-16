@@ -2,7 +2,7 @@
 
 Enterprise inventory, manufacturing, and supply chain management platform.
 
-**Current milestone: DB-3b - Adjustments, Counts, Transfer Discrepancies (DB-3a baseline retained).**
+**Current milestone: DB-5a - Sales outbound (Customer master, Sales orders, line reservations, Sales shipments). DB-4 purchasing/inbound, DB-3b adjustments/counts and DB-3a inventory ledger retained.**
 
 DB-0 established the workspace, local PostgreSQL, Prisma migration harness, and database-backed health check. DB-1 adds the tenant and access foundation: organizations, settings, sites, departments, users, roles, a global permission catalog, platform administrators, an append-only audit log with a flat-allow-list `AuditService`, a non-owner runtime database role, and the `AccessService` authentication/effective-permissions policy. DB-2 adds the catalog and warehouse foundation: tenant-owned units of measure, hierarchical product categories, products (`productType`, independent lot/serial tracking flags, stock-level hints, specifications) with SKU immutability and stock-evidence identity locking, warehouses/sites with auto-created `DEFAULT` zones, typed storage locations with same-zone parent hierarchies, and lot/serial registries with per-product uniqueness. DB-3a adds the inventory ledger core (balances/movements/reservations/idempotency, reviewed SECURITY DEFINER posting functions, runtime-execute-only public mutation/query surface, reconciliation views/helpers, and DEF-14..18/serial/A4 rules). DB-3b adds adjustments, inventory counts, and transfer discrepancy resolution (reviewed SECURITY DEFINER functions, SoD, D25/count-variance invariants, runtime SELECT-only on new tables, no runtime DML, no DB-4, no HTTP inventory/auth endpoints yet).
 
@@ -29,7 +29,7 @@ TypeScript 7.0.2 was tested and rejected: Nest CLI 12 and ts-jest cannot use its
 ```text
 apps/
   api/                  NestJS API, Prisma schema, migrations, scripts and tests
-    prisma/               Schema and reviewed migrations (DB-0 baseline, DB-1 access, DB-2 catalog/warehouse, DB-3a inventory ledger core)
+    prisma/               Schema and reviewed migrations (DB-0 baseline, DB-1 access, DB-2 catalog/warehouse, DB-3a inventory ledger core, DB-3b adjustments/counts, DB-4 purchasing, DB-5a sales outbound)
     scripts/              Runtime role bootstrap and isolated test DB preparation
     src/access/           Password hashing and AccessService policy
     src/audit/            AuditService append helper and flat metadata allow-list
@@ -164,6 +164,15 @@ If the database query fails, the endpoint returns `503` with `status: "error"` a
 - A4: lot-tracked receipt supports a lot inserted in the same transaction before posting; failed posting leaves no movement/balance/idempotency side effects.
 - `expire_stock_reservations` is idempotent by stored response; each sweep run must use a fresh idempotency key (same key returns stored count and does not rescan).
 - DB-3a final verification: `pnpm verify` passed - 12 unit tests, 107 integration tests across 14 suites on a freshly recreated test database (all 4 migrations applied as owner, tests as `stockflow_runtime`), and build. See [DB-3a design](docs/database/db-3-design-proposal.md), [test report](docs/testing/db-3a-test-report.md), and [traceability matrix](docs/testing/db-3a-traceability-matrix.md).
+
+## DB-5a sales outbound
+
+- New tenant-owned documents: `Customer` (soft `ACTIVE`/`INACTIVE`), `SalesOrder` (`DRAFT`/`PENDING_APPROVAL`/`APPROVED`/`PARTIALLY_SHIPPED`/`SHIPPED`/`CLOSED`/`CANCELLED`, reject returns to `DRAFT`), `SalesOrderLine`, `SalesOrderLineReservation` (1:1 join to DB-3 `StockReservation`), `SalesShipment` (`DRAFT`/`POSTED`/`REVERSED`), `SalesShipmentLine`, `SalesShipmentLineSerial`.
+- All sales mutations go through reviewed `SECURITY DEFINER` functions with pinned `search_path`; runtime has `SELECT` only on the new tables and `EXECUTE` only on the public sales surface. No HTTP sales endpoints yet.
+- Reservations reuse DB-3 `StockReservation` (`businessReferenceType='SALES_ORDER'`), consumed only through DB-3 `consume_stock_reservation`; cancel requires no posted shipment and no ACTIVE reservation (release explicitly first); shipment reversal restores on-hand but never unconsumes (DB-3 D21 mirror).
+- `post_sales_shipment` posts `ISSUE` movements through the DB-3 ledger boundary; over-shipment is guarded per line (`so_over_shipment`, tolerance default 0); source state is `ON_HAND` only. `so` advisory lock class is ordinal 10 after `po` (9).
+- New permissions: `sales.read`, `sales.manage_customer`, `sales.create_order`, `sales.approve_order`, `sales.ship`, `sales.cancel_order` (seeded to `ORG_ADMIN` only).
+- Final DB-5a verification: `pnpm verify` passed - Prisma validate, typecheck, 12 unit tests, 154 integration tests across 20 suites on a freshly recreated test database (7 migrations applied as owner, tests as `stockflow_runtime`), and build. See [DB-5 design proposal](docs/database/db-5-design-proposal.md), [test report](docs/testing/db-5a-test-report.md), and [traceability matrix](docs/testing/db-5a-traceability-matrix.md).
 
 ## ESM and Jest notes
 
