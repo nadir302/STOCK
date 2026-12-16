@@ -32,6 +32,14 @@ export const AUDIT_METADATA_ALLOWED_KEYS = [
   'snapshotAt',
   'varianceQuantity',
   'destinationLocationId',
+  'supplierId',
+  'purchaseOrderId',
+  'purchaseOrderLineId',
+  'goodsReceiptId',
+  'goodsReceiptLineId',
+  'status',
+  'previousStatus',
+  'nextStatus',
 ] as const;
 
 export type AuditMetadataKey = (typeof AUDIT_METADATA_ALLOWED_KEYS)[number];

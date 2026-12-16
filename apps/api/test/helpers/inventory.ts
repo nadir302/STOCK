@@ -471,3 +471,73 @@ export async function resolveTransferDiscrepancy(db: DbClient, input: {orgId:str
   if(!r.rows[0]?.id) throw new Error('resolve_transfer_discrepancy returned no id');
   return r.rows[0].id;
 }
+
+
+export const DB4_PERMISSIONS = [
+  ...DB3B_PERMISSIONS,
+  'purchasing.read',
+  'purchasing.manage_supplier',
+  'purchasing.create_po',
+  'purchasing.approve_po',
+  'purchasing.receive_po',
+  'purchasing.cancel_po',
+] as const;
+
+export async function createSupplier(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;code:string;name:string;operation?:string;contactName?:string|null;currencyCode?:string|null;}) {
+  const r = await db.query<{id:string}>(`SELECT public."create_supplier"($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) AS id`,
+    [input.orgId,input.actorId,input.operation ?? 'create_supplier',input.key,input.hash,input.code,input.name,input.contactName ?? null,null,null,null,input.currencyCode ?? null,null]);
+  if(!r.rows[0]?.id) throw new Error('create_supplier returned no id'); return r.rows[0].id;
+}
+export async function updateSupplierStatus(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;supplierId:string;name:string;status:'ACTIVE'|'INACTIVE';operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."update_supplier"($1,$2,$3,$4,$5,$6,$7,$8::public."SupplierStatus",$9,$10,$11,$12,$13,$14) AS id`,
+    [input.orgId,input.actorId,input.operation ?? 'update_supplier',input.key,input.hash,input.supplierId,input.name,input.status,null,null,null,null,null,null]);
+  if(!r.rows[0]?.id) throw new Error('update_supplier returned no id'); return r.rows[0].id;
+}
+export async function createPurchaseOrder(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;supplierId:string;poNumber:string;note?:string|null;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."create_purchase_order"($1,$2,$3,$4,$5,$6,$7,$8) AS id`,
+    [input.orgId,input.actorId,input.operation ?? 'create_purchase_order',input.key,input.hash,input.supplierId,input.poNumber,input.note ?? null]);
+  if(!r.rows[0]?.id) throw new Error('create_purchase_order returned no id'); return r.rows[0].id;
+}
+export async function addPurchaseOrderLine(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;poId:string;lineNo:number;productId:string;orderedQuantity:string|number;overReceiptTolerance?:string|number;warehouseId:string;locationId:string;unitPrice?:string|number|null;currencyCode?:string|null;expectedDate?:string|null;note?:string|null;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."add_purchase_order_line"($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) AS id`,
+    [input.orgId,input.actorId,input.operation ?? 'add_purchase_order_line',input.key,input.hash,input.poId,input.lineNo,input.productId,String(input.orderedQuantity),String(input.overReceiptTolerance ?? 0),input.warehouseId,input.locationId,input.unitPrice==null?null:String(input.unitPrice),input.currencyCode ?? null,input.expectedDate ?? null,input.note ?? null]);
+  if(!r.rows[0]?.id) throw new Error('add_purchase_order_line returned no id'); return r.rows[0].id;
+}
+export async function submitPurchaseOrder(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;poId:string;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."submit_purchase_order"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'submit_purchase_order',input.key,input.hash,input.poId]);
+  if(!r.rows[0]?.id) throw new Error('submit_purchase_order returned no id'); return r.rows[0].id;
+}
+export async function approvePurchaseOrder(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;poId:string;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."approve_purchase_order"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'approve_purchase_order',input.key,input.hash,input.poId]);
+  if(!r.rows[0]?.id) throw new Error('approve_purchase_order returned no id'); return r.rows[0].id;
+}
+export async function rejectPurchaseOrder(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;poId:string;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."reject_purchase_order"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'reject_purchase_order',input.key,input.hash,input.poId]);
+  if(!r.rows[0]?.id) throw new Error('reject_purchase_order returned no id'); return r.rows[0].id;
+}
+export async function cancelPurchaseOrder(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;poId:string;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."cancel_purchase_order"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'cancel_purchase_order',input.key,input.hash,input.poId]);
+  if(!r.rows[0]?.id) throw new Error('cancel_purchase_order returned no id'); return r.rows[0].id;
+}
+export async function createGoodsReceipt(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;purchaseOrderId:string;receiptNumber:string;note?:string|null;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."create_goods_receipt"($1,$2,$3,$4,$5,$6,$7,$8) AS id`,
+    [input.orgId,input.actorId,input.operation ?? 'create_goods_receipt',input.key,input.hash,input.purchaseOrderId,input.receiptNumber,input.note ?? null]);
+  if(!r.rows[0]?.id) throw new Error('create_goods_receipt returned no id'); return r.rows[0].id;
+}
+export async function recordGoodsReceiptLine(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;goodsReceiptId:string;purchaseOrderLineId:string;lineNo:number;receivedQuantity:string|number;destinationState?:'ON_HAND'|'QUARANTINED';lotId?:string|null;note?:string|null;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."record_goods_receipt_line"($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::public."MovementState",$11,$12) AS id`,
+    [input.orgId,input.actorId,input.operation ?? 'record_goods_receipt_line',input.key,input.hash,input.goodsReceiptId,input.purchaseOrderLineId,input.lineNo,String(input.receivedQuantity),input.destinationState ?? 'ON_HAND',input.lotId ?? null,input.note ?? null]);
+  if(!r.rows[0]?.id) throw new Error('record_goods_receipt_line returned no id'); return r.rows[0].id;
+}
+export async function submitGoodsReceipt(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;goodsReceiptId:string;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."submit_goods_receipt"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'submit_goods_receipt',input.key,input.hash,input.goodsReceiptId]);
+  if(!r.rows[0]?.id) throw new Error('submit_goods_receipt returned no id'); return r.rows[0].id;
+}
+export async function postGoodsReceipt(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;goodsReceiptId:string;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."post_goods_receipt"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'post_goods_receipt',input.key,input.hash,input.goodsReceiptId]);
+  if(!r.rows[0]?.id) throw new Error('post_goods_receipt returned no id'); return r.rows[0].id;
+}
+export async function reverseGoodsReceipt(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;goodsReceiptId:string;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."reverse_goods_receipt"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'reverse_goods_receipt',input.key,input.hash,input.goodsReceiptId]);
+  if(!r.rows[0]?.id) throw new Error('reverse_goods_receipt returned no id'); return r.rows[0].id;
+}

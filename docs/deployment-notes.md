@@ -96,3 +96,15 @@ pnpm db:generate-migration <snake_case_name>
 - Internal (no runtime EXECUTE): `inventory_assert_org_active`, `inventory_transfer_residue_for_group`, `enforce_approval_separation`, count/adjustment/discrepancy guard triggers, replaced internal `inventory_apply_movement`.
 - Security model unchanged: SECURITY DEFINER functions pinned to `search_path = pg_catalog, public`; actor/org/permission checks inside definer functions; idempotency + audit required.
 - Invariants: D25 prevents adjustments below reserved/quarantined (after lock, before UPDATE); count variance uses `counted - (snapshot + effects in (snapshotAt,countedAt])` and post-posting invariant `balance = counted + effects after countedAt` excluding own adjustments; discrepancy resolution uses transfer residue (RETURN/WRITE_OFF), A5 destination rules, serial transitions preserved.
+
+
+## DB-4 purchasing/inbound (additive)
+
+- Migration: `20261216165634_db4_purchasing_inbound` (additive). Fresh-chain proof required on `stockflow_test` before dev; dev migration via `pnpm db:migrate` (owner), never `prisma migrate dev`.
+- New definer surface (PUBLIC revoked, EXECUTE to `stockflow_runtime` only): `create/update_supplier`, `create/add_line/submit/approve/reject/cancel_purchase_order`, `create/record_line/submit/post/reverse_goods_receipt`. Internal helpers/guards have no runtime EXECUTE.
+- Runtime table DML remains denied on all DB-4 tables (SELECT only). DB-3 posting boundary unchanged.
+- PO advisory lock class `po` (ordinal 9 in global ordering, after DB-3 `cnt` 8). `reverse_goods_receipt` takes PO lock then balance locks and reverses per-line via `inventory_reverse_movement_core`.
+- D6/D16: receipt post/reverse use `operation='post_goods_receipt'/'reverse_goods_receipt'` + stable `legNo`; namespace barrier vs `post_movement`/`reverse_movement`.
+- D18: `GoodsReceipt`/line immutable once POSTED/REVERSED (trigger guard `receipt_immutable`); only POSTED->REVERSED transition inside `reverse_goods_receipt`.
+- D5/DEF-24: `submit_goods_receipt` is audit-only (no status transition); receipt statuses `{DRAFT,POSTED,REVERSED}`.
+- Reconciliation: `reconcile_stock_balances(NULL)` must return zero drift after migration.
