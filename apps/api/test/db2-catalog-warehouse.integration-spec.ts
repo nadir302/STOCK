@@ -81,7 +81,7 @@ describe('DB-2 catalog and warehouse schema and integrity (integration)', () => 
     ]) {
       expect(catalog).toContain(code);
     }
-    expect(catalog).toHaveLength(15);
+    expect(catalog).toHaveLength(18);
 
     const org = await createOrganization(runtime);
     const adminRole = await prisma.role.create({

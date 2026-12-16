@@ -28,6 +28,12 @@ const DB_TABLES = [
   'StorageLocation',
   'ProductLot',
   'ProductSerial',
+  'StockBalance',
+  'StockMovement',
+  'StockMovementSerial',
+  'StockReservation',
+  'StockReservationEvent',
+  'IdempotencyRecord',
   '_prisma_migrations',
 ] as const;
 
@@ -59,6 +65,12 @@ const EXPECTED_RUNTIME_PRIVILEGES: Record<
   // are asserted in the DB-2 privileges spec.
   ProductLot: ['SELECT', 'INSERT'],
   ProductSerial: ['SELECT', 'INSERT'],
+  StockBalance: ['SELECT'],
+  StockMovement: ['SELECT'],
+  StockMovementSerial: ['SELECT'],
+  StockReservation: ['SELECT'],
+  StockReservationEvent: ['SELECT'],
+  IdempotencyRecord: ['SELECT'],
   _prisma_migrations: [],
 };
 

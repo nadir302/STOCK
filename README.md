@@ -2,9 +2,9 @@
 
 Enterprise inventory, manufacturing, and supply chain management platform.
 
-**Current milestone: DB-2 — Catalog and Warehouse.**
+**Current milestone: DB-3a - Inventory Ledger Core.**
 
-DB-0 established the workspace, local PostgreSQL, Prisma migration harness, and database-backed health check. DB-1 adds the tenant and access foundation: organizations, settings, sites, departments, users, roles, a global permission catalog, platform administrators, an append-only audit log with a flat-allow-list `AuditService`, a non-owner runtime database role, and the `AccessService` authentication/effective-permissions policy. DB-2 adds the catalog and warehouse foundation: tenant-owned units of measure, hierarchical product categories, products (`productType`, independent lot/serial tracking flags, stock-level hints, specifications) with SKU immutability and stock-evidence identity locking, warehouses/sites with auto-created `DEFAULT` zones, typed storage locations with same-zone parent hierarchies, and lot/serial registries with per-product uniqueness. It contains **no inventory balances, stock movements, purchasing, sales, or manufacturing tables** and **no HTTP authentication or token layer** yet. DB-3 has not been started; its mandatory exit criteria are DEF-14…DEF-18 in the backlog.
+DB-0 established the workspace, local PostgreSQL, Prisma migration harness, and database-backed health check. DB-1 adds the tenant and access foundation: organizations, settings, sites, departments, users, roles, a global permission catalog, platform administrators, an append-only audit log with a flat-allow-list `AuditService`, a non-owner runtime database role, and the `AccessService` authentication/effective-permissions policy. DB-2 adds the catalog and warehouse foundation: tenant-owned units of measure, hierarchical product categories, products (`productType`, independent lot/serial tracking flags, stock-level hints, specifications) with SKU immutability and stock-evidence identity locking, warehouses/sites with auto-created `DEFAULT` zones, typed storage locations with same-zone parent hierarchies, and lot/serial registries with per-product uniqueness. DB-3a adds the inventory ledger core (balances/movements/reservations/idempotency, reviewed SECURITY DEFINER posting functions, runtime-execute-only public mutation/query surface, reconciliation views/helpers, and DEF-14..18/serial/A4 rules) with **no DB-3b adjustments/counts/discrepancy resolution** and **no HTTP inventory/auth endpoints** yet.
 
 ## Verified toolchain
 
@@ -29,7 +29,7 @@ TypeScript 7.0.2 was tested and rejected: Nest CLI 12 and ts-jest cannot use its
 ```text
 apps/
   api/                  NestJS API, Prisma schema, migrations, scripts and tests
-    prisma/               Schema and reviewed migrations (DB-0 baseline, DB-1 access, DB-2 catalog/warehouse)
+    prisma/               Schema and reviewed migrations (DB-0 baseline, DB-1 access, DB-2 catalog/warehouse, DB-3a inventory ledger core)
     scripts/              Runtime role bootstrap and isolated test DB preparation
     src/access/           Password hashing and AccessService policy
     src/audit/            AuditService append helper and flat metadata allow-list
@@ -155,6 +155,16 @@ If the database query fails, the endpoint returns `503` with `status: "error"` a
 - All DB-2 trigger helpers are `SECURITY INVOKER`: runtime needs `SELECT` on trigger-read tables (DEF-17 for future migrations). See [DB-2 design](docs/database/db-2-catalog-warehouse.md), [test report](docs/testing/db-2-test-report.md), and [traceability matrix](docs/testing/db-2-traceability-matrix.md).
 - Final DB-2 verification: `pnpm verify` passed — 12 unit tests, 79 integration tests across 10 suites, build. Pre-flight `pnpm verify` on the DB-1 baseline (`ab9ff63`) also passed before implementation began.
 
+## DB-3a inventory ledger core
+
+- Tenant-owned ledger tables: `StockBalance` (per product/warehouse/location/lot key, onHand/reserved/quarantined with non-negative and reserved/quarantined<=onHand CHECKs), `StockMovement` (append-only, server `occurredAt`, idempotency/operation/leg linkage), `StockMovementSerial`, `StockReservation`, `StockReservationEvent` (append-only, signed deltas), and `IdempotencyRecord`.
+- All DB-3a stock mutations go through reviewed PostgreSQL `SECURITY DEFINER` functions with pinned `search_path`. Runtime has `EXECUTE` only on the approved public surface: `post_stock_movement`, `post_production`, `reverse_stock_movement`, `reverse_transfer_group`, `create_stock_reservation`, `consume_stock_reservation`, `release_stock_reservation`, `expire_stock_reservations`, `stock_reservation_invariant_violations`, `reconcile_stock_balances`, and `product_has_stock_evidence`. Runtime has no direct DML on DB-3a ledger tables; helper/trigger functions are owner-only.
+- DEF-14..18 enforced: product identity/SKU locked once stock evidence exists (advisory-locked, concurrency-proven); inactive products/destinations reject increasing deltas (reversals exempt, issue from inactive source allowed); serial status transitions enforced (RECEIVED default, append-only transition history via movement links, runtime update denied); runtime SELECT on trigger/helper-read tables preserved (DEF-17); warehouse/storage-location placement locked after any balance row exists.
+- A6 serial transit: `TRANSFER_OUT` moves serial to `IN_TRANSIT` (no destination balance), `TRANSFER_IN` moves to `IN_STOCK`, cancel dispatch reversal restores `IN_STOCK`. `PRODUCTION_CONSUMPTION` is treated as `ISSUE` for serial transitions (`IN_STOCK`/`RETURNED` -> `ISSUED`).
+- A4: lot-tracked receipt supports a lot inserted in the same transaction before posting; failed posting leaves no movement/balance/idempotency side effects.
+- `expire_stock_reservations` is idempotent by stored response; each sweep run must use a fresh idempotency key (same key returns stored count and does not rescan).
+- DB-3a final verification: `pnpm verify` passed - 12 unit tests, 107 integration tests across 14 suites on a freshly recreated test database (all 4 migrations applied as owner, tests as `stockflow_runtime`), and build. See [DB-3a design](docs/database/db-3-design-proposal.md), [test report](docs/testing/db-3a-test-report.md), and [traceability matrix](docs/testing/db-3a-traceability-matrix.md).
+
 ## ESM and Jest notes
 
 NestJS 12 is ESM-only. The API therefore uses `"type": "module"`, `NodeNext` module resolution, and `.js` extensions in relative imports. Jest runs through `--experimental-vm-modules`; Node prints an `ExperimentalWarning` during tests, which is expected. `jest` is not a global under ESM; import it from `@jest/globals` if a test needs it.
@@ -176,13 +186,17 @@ Prisma 8 is currently published as a release candidate. Do not accept its update
 - [DB-2 Catalog and Warehouse design](docs/database/db-2-catalog-warehouse.md)
 - [DB-2 test report](docs/testing/db-2-test-report.md)
 - [DB-2 traceability matrix](docs/testing/db-2-traceability-matrix.md)
+- [DB-3 design proposal](docs/database/db-3-design-proposal.md)
+- [DB-3a test report](docs/testing/db-3a-test-report.md)
+- [DB-3a traceability matrix](docs/testing/db-3a-traceability-matrix.md)
 - [Deferred test backlog](docs/backlog-deferred-tests.md)
 - [Deployment notes](docs/deployment-notes.md)
 - [Investigation - pg adapter DeprecationWarning](docs/investigations/pg-adapter-deprecation-warning.md)
 
 ## Current limitations
 
-- No inventory balances, stock movements, receipts, purchasing, sales, or manufacturing tables/endpoints. DB-3 has not been started; `product_has_stock_evidence` covers lots/serials only until DEF-14 extends it, INACTIVE master data has no receive-stock guard until DEF-15, `ProductSerial` has no status until DEF-16, and warehouse/location placement is not yet locked by location stock (DEF-18).
+- DB-3a inventory ledger core is DB-only (no HTTP inventory controllers/guards). DB-3b is not started: adjustments, inventory counts, transfer discrepancy resolution (`TRANSFER_RETURN` / `TRANSFER_WRITE_OFF`), and related workflows remain unimplemented. Transfer residue is visible in `stock_in_transit` / reconciliation but is **unresolvable until DB-3b**. `expire_stock_reservations` same-key retry returns the stored count and does not rescan (by design; sweep schedulers must use a fresh idempotency key per run).
+- No HTTP authentication controller, JWT/session/token issuance, cookie handling, or authorization guard. `AccessService` is an injectable policy service only.
 - No HTTP authentication controller, JWT/session/token issuance, cookie handling, or authorization guard. `AccessService` is an injectable policy service only.
 - No platform-admin authentication/API flow yet; platform-admin behavior is covered at the database/service separation level.
 - No RLS policies; tenant integrity relies on composite keys/foreign keys, scoped queries, and future request-layer guards.
