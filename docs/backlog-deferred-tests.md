@@ -81,3 +81,24 @@ Items below are DB-1/DB-2 acceptance or hardening tests that are intentionally *
 - **Decision context:** The approved twelve DB-5a operations include `create_sales_order` but no `add_sales_order_line`; lines are supplied as a JSON array and validated/inserted atomically.
 - **Deferred follow-up:** If incremental order editing is needed, add a reviewed D-item and operation in a later slice.
 - **Impact:** No inventory invariant impact.
+
+## DEF-30 - submit_customer_return / submit_supplier_return audit-only
+
+- **Source:** DB-5b (Returns) implementation, 2026-12-17.
+- **Decision context:** Return statuses are `{DRAFT, POSTED, REVERSED}` (no `PENDING_APPROVAL`/`SUBMITTED`). `submit_customer_return` and `submit_supplier_return` therefore validate DRAFT + at least one line and record `returns.*_return.submitted` with no status change and no stock side effects (same pattern as DB-4 DEF-24).
+- **Deferred follow-up:** If a submitted/pending-approval state is wanted later, amend the design and add a reviewed migration/guards/tests; do not silently add a status value.
+- **Impact:** No DB-3 invariant impact; DRAFT remains postable and posting/reversal semantics are unchanged.
+
+## DEF-31 - Serialized shipment reversal after serialized customer return blocked by DB-3 serial guard
+
+- **Source:** DB-5b implementation + DB-3 serial-link invariant, 2026-12-17.
+- **Decision context:** D20 makes a POSTED customer return independent of a later non-serial shipment reversal (tested: reversal succeeds, return stays POSTED). For serial-tracked lines, `reverse_sales_shipment` uses the DB-3 reversal path, whose serial-link guard rejects reversal with `serial_status_link_mismatch` while a later effective movement (the `CUSTOMER_RETURN` link that set serials to `RETURNED`) holds the serial. The shipment/return/serials stay unchanged; reversing the customer return first restores `ISSUED`, after which shipment reversal succeeds.
+- **Deferred follow-up:** If reversing a shipment while a serialized customer return exists must be allowed, design an explicit DB-3/DB-5b serial-link ordering rule (e.g. cascading/ordered reversal) in a reviewed migration; do not weaken the DB-3 serial guard.
+- **Impact:** Non-serial D20 behavior unchanged; serialized lifecycles remain anchored to append-only movement links.
+
+## DEF-32 - Supplier returnedQuantity projection vs DB-4 reverse_goods_receipt
+
+- **Source:** DB-5b implementation, 2026-12-17.
+- **Decision context:** `post_supplier_return` increments `PurchaseOrderLine.returnedQuantity`; `reverse_supplier_return` decrements with `GREATEST(0, ...)`. DB-4 `reverse_goods_receipt` decrements `receivedQuantity` and recomputes PO status but does not adjust `returnedQuantity` (DB-4 migration unchanged). A receipt reversal can therefore leave `returnedQuantity > receivedQuantity`, blocking further supplier returns (`return_exceeds_received`) and reopening PO status (e.g. APPROVED) until returns are reversed or more stock is received. Interaction is covered by an integration test.
+- **Deferred follow-up:** If receipt-reversal/return coupling needs automatic reconciliation or a stricter invariant (`returnedQuantity <= receivedQuantity` at all times), add a reviewed DB-4/DB-5b migration and design item; keep the current clamp until then.
+- **Impact:** No stock-ledger drift (reconciliation zero); only the PO-line return projection may temporarily exceed received quantity.

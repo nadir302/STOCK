@@ -182,42 +182,48 @@ model Organization {
   createdAt DateTime           @default(now()) @db.Timestamptz(6)
   updatedAt DateTime           @default(now()) @updatedAt @db.Timestamptz(6)
 
-  settings          OrganizationSettings?
-  sites             Site[]
-  users             AppUser[]
-  roles             Role[]
-  auditLogs         AuditLog[]
-  unitOfMeasures    UnitOfMeasure[]
-  productCategories ProductCategory[]
-  products          Product[]
-  warehouses        Warehouse[]
-  warehouseZones    WarehouseZone[]
-  storageLocations  StorageLocation[]
-  productLots       ProductLot[]
-  productSerials    ProductSerial[]
-  stockBalances          StockBalance[]
-  stockMovements         StockMovement[]
-  stockMovementSerials   StockMovementSerial[]
-  stockReservations      StockReservation[]
-  stockReservationEvents StockReservationEvent[]
-  idempotencyRecords     IdempotencyRecord[]
-  stockAdjustments      StockAdjustment[] @relation("StockAdjustmentOrg")
-  inventoryCounts       InventoryCount[] @relation("InventoryCountOrg")
-  inventoryCountLines   InventoryCountLine[] @relation("InventoryCountLineOrg")
-  transferDiscrepancies TransferDiscrepancy[] @relation("TransferDiscrepancyOrg")
-  suppliers              Supplier[]             @relation("SupplierOrg")
-  purchaseOrders         PurchaseOrder[]        @relation("PurchaseOrderOrg")
-  purchaseOrderLines     PurchaseOrderLine[]    @relation("PurchaseOrderLineOrg")
-  goodsReceipts          GoodsReceipt[]         @relation("GoodsReceiptOrg")
-  goodsReceiptLines      GoodsReceiptLine[]     @relation("GoodsReceiptLineOrg")
-  goodsReceiptLineSerials GoodsReceiptLineSerial[] @relation("GoodsReceiptLineSerialOrg")
-  customers              Customer[]             @relation("CustomerOrg")
-  salesOrders            SalesOrder[]           @relation("SalesOrderOrg")
-  salesOrderLines        SalesOrderLine[]       @relation("SalesOrderLineOrg")
+  settings                   OrganizationSettings?
+  sites                      Site[]
+  users                      AppUser[]
+  roles                      Role[]
+  auditLogs                  AuditLog[]
+  unitOfMeasures             UnitOfMeasure[]
+  productCategories          ProductCategory[]
+  products                   Product[]
+  warehouses                 Warehouse[]
+  warehouseZones             WarehouseZone[]
+  storageLocations           StorageLocation[]
+  productLots                ProductLot[]
+  productSerials             ProductSerial[]
+  stockBalances              StockBalance[]
+  stockMovements             StockMovement[]
+  stockMovementSerials       StockMovementSerial[]
+  stockReservations          StockReservation[]
+  stockReservationEvents     StockReservationEvent[]
+  idempotencyRecords         IdempotencyRecord[]
+  stockAdjustments           StockAdjustment[]           @relation("StockAdjustmentOrg")
+  inventoryCounts            InventoryCount[]            @relation("InventoryCountOrg")
+  inventoryCountLines        InventoryCountLine[]        @relation("InventoryCountLineOrg")
+  transferDiscrepancies      TransferDiscrepancy[]       @relation("TransferDiscrepancyOrg")
+  suppliers                  Supplier[]                  @relation("SupplierOrg")
+  purchaseOrders             PurchaseOrder[]             @relation("PurchaseOrderOrg")
+  purchaseOrderLines         PurchaseOrderLine[]         @relation("PurchaseOrderLineOrg")
+  goodsReceipts              GoodsReceipt[]              @relation("GoodsReceiptOrg")
+  goodsReceiptLines          GoodsReceiptLine[]          @relation("GoodsReceiptLineOrg")
+  goodsReceiptLineSerials    GoodsReceiptLineSerial[]    @relation("GoodsReceiptLineSerialOrg")
+  customers                  Customer[]                  @relation("CustomerOrg")
+  salesOrders                SalesOrder[]                @relation("SalesOrderOrg")
+  salesOrderLines            SalesOrderLine[]            @relation("SalesOrderLineOrg")
   salesOrderLineReservations SalesOrderLineReservation[] @relation("SalesOrderLineReservationOrg")
-  salesShipments         SalesShipment[]        @relation("SalesShipmentOrg")
-  salesShipmentLines     SalesShipmentLine[]    @relation("SalesShipmentLineOrg")
-  salesShipmentLineSerials SalesShipmentLineSerial[] @relation("SalesShipmentLineSerialOrg")
+  salesShipments             SalesShipment[]             @relation("SalesShipmentOrg")
+  salesShipmentLines         SalesShipmentLine[]         @relation("SalesShipmentLineOrg")
+  salesShipmentLineSerials   SalesShipmentLineSerial[]   @relation("SalesShipmentLineSerialOrg")
+  customerReturns            CustomerReturn[]            @relation("CustomerReturnOrg")
+  customerReturnLines        CustomerReturnLine[]        @relation("CustomerReturnLineOrg")
+  customerReturnLineSerials  CustomerReturnLineSerial[]  @relation("CustomerReturnLineSerialOrg")
+  supplierReturns            SupplierReturn[]            @relation("SupplierReturnOrg")
+  supplierReturnLines        SupplierReturnLine[]        @relation("SupplierReturnLineOrg")
+  supplierReturnLineSerials  SupplierReturnLineSerial[]  @relation("SupplierReturnLineSerialOrg")
 }
 
 model OrganizationSettings {
@@ -270,46 +276,52 @@ model Department {
 }
 
 model AppUser {
-  id                  String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId      String       @db.Uuid
-  email               String       @db.VarChar(320)
-  passwordHash        String?      @db.Text
-  displayName         String       @db.VarChar(160)
-  status              UserStatus   @default(INVITED)
-  failedLoginAttempts Int          @default(0)
-  lockedUntil         DateTime?    @db.Timestamptz(6)
-  lastLoginAt         DateTime?    @db.Timestamptz(6)
-  createdAt           DateTime     @default(now()) @db.Timestamptz(6)
-  updatedAt           DateTime     @default(now()) @updatedAt @db.Timestamptz(6)
-  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  roles               UserRole[]
-  auditLogs           AuditLog[]   @relation("AuditActorUser")
-  stockMovements      StockMovement[] @relation("StockMovementActor")
-  stockReservations   StockReservation[] @relation("StockReservationCreator")
-  reservationEvents   StockReservationEvent[] @relation("StockReservationEventActor")
-  idempotencyRecords  IdempotencyRecord[] @relation("IdempotencyActor")
+  id                            String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId                String                  @db.Uuid
+  email                         String                  @db.VarChar(320)
+  passwordHash                  String?                 @db.Text
+  displayName                   String                  @db.VarChar(160)
+  status                        UserStatus              @default(INVITED)
+  failedLoginAttempts           Int                     @default(0)
+  lockedUntil                   DateTime?               @db.Timestamptz(6)
+  lastLoginAt                   DateTime?               @db.Timestamptz(6)
+  createdAt                     DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt                     DateTime                @default(now()) @updatedAt @db.Timestamptz(6)
+  organization                  Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  roles                         UserRole[]
+  auditLogs                     AuditLog[]              @relation("AuditActorUser")
+  stockMovements                StockMovement[]         @relation("StockMovementActor")
+  stockReservations             StockReservation[]      @relation("StockReservationCreator")
+  reservationEvents             StockReservationEvent[] @relation("StockReservationEventActor")
+  idempotencyRecords            IdempotencyRecord[]     @relation("IdempotencyActor")
+  stockAdjustmentsCreated       StockAdjustment[]       @relation("StockAdjustmentCreatedBy")
+  stockAdjustmentsApproved      StockAdjustment[]       @relation("StockAdjustmentApprovedBy")
+  inventoryCountsCreated        InventoryCount[]        @relation("InventoryCountCreatedBy")
+  inventoryCountsApproved       InventoryCount[]        @relation("InventoryCountApprovedBy")
+  transferDiscrepanciesCreated  TransferDiscrepancy[]   @relation("TransferDiscrepancyCreatedBy")
+  transferDiscrepanciesApproved TransferDiscrepancy[]   @relation("TransferDiscrepancyApprovedBy")
+  purchaseOrdersCreated         PurchaseOrder[]         @relation("PurchaseOrderCreatedBy")
+  purchaseOrdersApproved        PurchaseOrder[]         @relation("PurchaseOrderApprovedBy")
+  purchaseOrdersCancelled       PurchaseOrder[]         @relation("PurchaseOrderCancelledBy")
+  goodsReceiptsCreated          GoodsReceipt[]          @relation("GoodsReceiptCreatedBy")
+  goodsReceiptsPosted           GoodsReceipt[]          @relation("GoodsReceiptPostedBy")
+  goodsReceiptsReversed         GoodsReceipt[]          @relation("GoodsReceiptReversedBy")
+  salesOrdersCreated            SalesOrder[]            @relation("SalesOrderCreatedBy")
+  salesOrdersApproved           SalesOrder[]            @relation("SalesOrderApprovedBy")
+  salesOrdersCancelled          SalesOrder[]            @relation("SalesOrderCancelledBy")
+  salesShipmentsCreated         SalesShipment[]         @relation("SalesShipmentCreatedBy")
+  salesShipmentsPosted          SalesShipment[]         @relation("SalesShipmentPostedBy")
+  salesShipmentsReversed        SalesShipment[]         @relation("SalesShipmentReversedBy")
+  customerReturnsCreated        CustomerReturn[]        @relation("CustomerReturnCreatedBy")
+  customerReturnsPosted         CustomerReturn[]        @relation("CustomerReturnPostedBy")
+  customerReturnsReversed       CustomerReturn[]        @relation("CustomerReturnReversedBy")
+  supplierReturnsCreated        SupplierReturn[]        @relation("SupplierReturnCreatedBy")
+  supplierReturnsPosted         SupplierReturn[]        @relation("SupplierReturnPostedBy")
+  supplierReturnsReversed       SupplierReturn[]        @relation("SupplierReturnReversedBy")
 
   @@unique([organizationId, id])
   @@unique([organizationId, email])
   @@index([organizationId, status])
-  stockAdjustmentsCreated  StockAdjustment[] @relation("StockAdjustmentCreatedBy")
-  stockAdjustmentsApproved StockAdjustment[] @relation("StockAdjustmentApprovedBy")
-  inventoryCountsCreated   InventoryCount[] @relation("InventoryCountCreatedBy")
-  inventoryCountsApproved  InventoryCount[] @relation("InventoryCountApprovedBy")
-  transferDiscrepanciesCreated TransferDiscrepancy[] @relation("TransferDiscrepancyCreatedBy")
-  transferDiscrepanciesApproved TransferDiscrepancy[] @relation("TransferDiscrepancyApprovedBy")
-  purchaseOrdersCreated     PurchaseOrder[]      @relation("PurchaseOrderCreatedBy")
-  purchaseOrdersApproved    PurchaseOrder[]      @relation("PurchaseOrderApprovedBy")
-  purchaseOrdersCancelled   PurchaseOrder[]      @relation("PurchaseOrderCancelledBy")
-  goodsReceiptsCreated      GoodsReceipt[]       @relation("GoodsReceiptCreatedBy")
-  goodsReceiptsPosted       GoodsReceipt[]       @relation("GoodsReceiptPostedBy")
-  goodsReceiptsReversed     GoodsReceipt[]       @relation("GoodsReceiptReversedBy")
-  salesOrdersCreated        SalesOrder[]         @relation("SalesOrderCreatedBy")
-  salesOrdersApproved       SalesOrder[]         @relation("SalesOrderApprovedBy")
-  salesOrdersCancelled      SalesOrder[]         @relation("SalesOrderCancelledBy")
-  salesShipmentsCreated     SalesShipment[]      @relation("SalesShipmentCreatedBy")
-  salesShipmentsPosted      SalesShipment[]      @relation("SalesShipmentPostedBy")
-  salesShipmentsReversed    SalesShipment[]      @relation("SalesShipmentReversedBy")
 }
 
 model Role {
@@ -399,17 +411,17 @@ model AuditLog {
 }
 
 model UnitOfMeasure {
-  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String       @db.Uuid
-  code           String       @db.VarChar(32)
-  name           String       @db.VarChar(100)
-  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz(6)
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  products       Product[]
-  stockMovements StockMovement[] @relation("StockMovementBaseUnit")
+  id                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId     String              @db.Uuid
+  code               String              @db.VarChar(32)
+  name               String              @db.VarChar(100)
+  createdAt          DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime            @default(now()) @updatedAt @db.Timestamptz(6)
+  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  products           Product[]
+  stockMovements     StockMovement[]     @relation("StockMovementBaseUnit")
   purchaseOrderLines PurchaseOrderLine[] @relation("PurchaseOrderLineUnit")
-  salesOrderLines    SalesOrderLine[] @relation("SalesOrderLineUnit")
+  salesOrderLines    SalesOrderLine[]    @relation("SalesOrderLineUnit")
 
   @@unique([organizationId, id])
   @@unique([organizationId, code])
@@ -435,64 +447,64 @@ model ProductCategory {
 }
 
 model Product {
-  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String          @db.Uuid
-  sku            String          @db.VarChar(64)
-  name           String          @db.VarChar(200)
-  description    String?         @db.Text
-  productType    ProductType
-  categoryId     String?         @db.Uuid
-  baseUnitId     String          @db.Uuid
-  trackLots      Boolean         @default(false)
-  trackSerials   Boolean         @default(false)
-  minStockLevel  Decimal?        @db.Decimal(18, 6)
-  maxStockLevel  Decimal?        @db.Decimal(18, 6)
-  specifications Json?           @db.JsonB
-  status         ProductStatus   @default(ACTIVE)
-  createdAt      DateTime        @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime        @default(now()) @updatedAt @db.Timestamptz(6)
-  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  category       ProductCategory? @relation(fields: [organizationId, categoryId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  baseUnit       UnitOfMeasure   @relation(fields: [organizationId, baseUnitId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  lots           ProductLot[]
-  serials        ProductSerial[]
-  stockBalances  StockBalance[] @relation("StockBalanceProduct")
-  stockMovements StockMovement[] @relation("StockMovementProduct")
-  stockReservations StockReservation[] @relation("StockReservationProduct")
+  id                    String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String                @db.Uuid
+  sku                   String                @db.VarChar(64)
+  name                  String                @db.VarChar(200)
+  description           String?               @db.Text
+  productType           ProductType
+  categoryId            String?               @db.Uuid
+  baseUnitId            String                @db.Uuid
+  trackLots             Boolean               @default(false)
+  trackSerials          Boolean               @default(false)
+  minStockLevel         Decimal?              @db.Decimal(18, 6)
+  maxStockLevel         Decimal?              @db.Decimal(18, 6)
+  specifications        Json?                 @db.JsonB
+  status                ProductStatus         @default(ACTIVE)
+  createdAt             DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime              @default(now()) @updatedAt @db.Timestamptz(6)
+  organization          Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  category              ProductCategory?      @relation(fields: [organizationId, categoryId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  baseUnit              UnitOfMeasure         @relation(fields: [organizationId, baseUnitId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  lots                  ProductLot[]
+  serials               ProductSerial[]
+  stockBalances         StockBalance[]        @relation("StockBalanceProduct")
+  stockMovements        StockMovement[]       @relation("StockMovementProduct")
+  stockReservations     StockReservation[]    @relation("StockReservationProduct")
+  stockAdjustments      StockAdjustment[]     @relation("StockAdjustmentProduct")
+  inventoryCountLines   InventoryCountLine[]  @relation("InventoryCountLineProduct")
+  transferDiscrepancies TransferDiscrepancy[] @relation("TransferDiscrepancyProduct")
+  purchaseOrderLines    PurchaseOrderLine[]   @relation("PurchaseOrderLineProduct")
+  salesOrderLines       SalesOrderLine[]      @relation("SalesOrderLineProduct")
 
   @@unique([organizationId, id])
   @@unique([organizationId, sku])
   @@index([organizationId, categoryId])
   @@index([organizationId, productType])
   @@index([organizationId, status])
-  stockAdjustments      StockAdjustment[] @relation("StockAdjustmentProduct")
-  inventoryCountLines   InventoryCountLine[] @relation("InventoryCountLineProduct")
-  transferDiscrepancies TransferDiscrepancy[] @relation("TransferDiscrepancyProduct")
-  purchaseOrderLines    PurchaseOrderLine[]  @relation("PurchaseOrderLineProduct")
-  salesOrderLines       SalesOrderLine[]     @relation("SalesOrderLineProduct")
 }
 
 model Warehouse {
-  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String          @db.Uuid
-  siteId         String          @db.Uuid
-  code           String          @db.VarChar(32)
-  name           String          @db.VarChar(160)
-  status         WarehouseStatus @default(ACTIVE)
-  createdAt      DateTime        @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime        @default(now()) @updatedAt @db.Timestamptz(6)
-  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  site           Site            @relation(fields: [organizationId, siteId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  zones          WarehouseZone[]
-  locations      StorageLocation[]
+  id                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId     String              @db.Uuid
+  siteId             String              @db.Uuid
+  code               String              @db.VarChar(32)
+  name               String              @db.VarChar(160)
+  status             WarehouseStatus     @default(ACTIVE)
+  createdAt          DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime            @default(now()) @updatedAt @db.Timestamptz(6)
+  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  site               Site                @relation(fields: [organizationId, siteId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  zones              WarehouseZone[]
+  locations          StorageLocation[]
+  inventoryCounts    InventoryCount[]    @relation("InventoryCountWarehouse")
+  purchaseOrderLines PurchaseOrderLine[] @relation("PurchaseOrderLineWarehouse")
+  salesOrderLines    SalesOrderLine[]    @relation("SalesOrderLineWarehouse")
 
   @@unique([organizationId, id])
   @@unique([organizationId, code])
   @@index([organizationId, siteId])
   @@index([organizationId, status])
-  inventoryCounts InventoryCount[] @relation("InventoryCountWarehouse")
-  purchaseOrderLines PurchaseOrderLine[] @relation("PurchaseOrderLineWarehouse")
-  salesOrderLines    SalesOrderLine[] @relation("SalesOrderLineWarehouse")
 }
 
 model WarehouseZone {
@@ -514,82 +526,86 @@ model WarehouseZone {
 }
 
 model StorageLocation {
-  id               String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId   String                @db.Uuid
-  warehouseId      String                @db.Uuid
-  warehouseZoneId  String                @db.Uuid
-  parentLocationId String?               @db.Uuid
-  code             String                @db.VarChar(32)
-  name             String                @db.VarChar(160)
-  locationType     LocationType
-  status           StorageLocationStatus @default(ACTIVE)
-  createdAt        DateTime              @default(now()) @db.Timestamptz(6)
-  updatedAt        DateTime              @default(now()) @updatedAt @db.Timestamptz(6)
-  organization     Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  warehouse        Warehouse             @relation(fields: [organizationId, warehouseId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  zone             WarehouseZone         @relation(fields: [organizationId, warehouseId, warehouseZoneId], references: [organizationId, warehouseId, id], onDelete: Restrict, onUpdate: NoAction, map: "StorageLocation_zone_fkey")
-  parent           StorageLocation?      @relation("StorageLocationHierarchy", fields: [organizationId, warehouseId, warehouseZoneId, parentLocationId], references: [organizationId, warehouseId, warehouseZoneId, id], onDelete: Restrict, onUpdate: NoAction, map: "StorageLocation_parent_fkey")
-  children         StorageLocation[]     @relation("StorageLocationHierarchy")
-  stockBalances     StockBalance[]        @relation("StockBalanceLocation")
-  stockReservations StockReservation[]    @relation("StockReservationLocation")
-  movementSources   StockMovement[]       @relation("StockMovementSourceLocation")
-  movementDestinations StockMovement[]    @relation("StockMovementDestinationLocation")
+  id                   String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId       String                @db.Uuid
+  warehouseId          String                @db.Uuid
+  warehouseZoneId      String                @db.Uuid
+  parentLocationId     String?               @db.Uuid
+  code                 String                @db.VarChar(32)
+  name                 String                @db.VarChar(160)
+  locationType         LocationType
+  status               StorageLocationStatus @default(ACTIVE)
+  createdAt            DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime              @default(now()) @updatedAt @db.Timestamptz(6)
+  organization         Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  warehouse            Warehouse             @relation(fields: [organizationId, warehouseId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  zone                 WarehouseZone         @relation(fields: [organizationId, warehouseId, warehouseZoneId], references: [organizationId, warehouseId, id], onDelete: Restrict, onUpdate: NoAction, map: "StorageLocation_zone_fkey")
+  parent               StorageLocation?      @relation("StorageLocationHierarchy", fields: [organizationId, warehouseId, warehouseZoneId, parentLocationId], references: [organizationId, warehouseId, warehouseZoneId, id], onDelete: Restrict, onUpdate: NoAction, map: "StorageLocation_parent_fkey")
+  children             StorageLocation[]     @relation("StorageLocationHierarchy")
+  stockBalances        StockBalance[]        @relation("StockBalanceLocation")
+  stockReservations    StockReservation[]    @relation("StockReservationLocation")
+  movementSources      StockMovement[]       @relation("StockMovementSourceLocation")
+  movementDestinations StockMovement[]       @relation("StockMovementDestinationLocation")
+  stockAdjustments     StockAdjustment[]     @relation("StockAdjustmentLocation")
+  inventoryCountLines  InventoryCountLine[]  @relation("InventoryCountLineLocation")
+  purchaseOrderLines   PurchaseOrderLine[]   @relation("PurchaseOrderLineLocation")
+  salesOrderLines      SalesOrderLine[]      @relation("SalesOrderLineLocation")
 
   @@unique([organizationId, id])
   @@unique([organizationId, warehouseId, id])
   @@unique([organizationId, warehouseId, code])
   @@unique([organizationId, warehouseId, warehouseZoneId, id])
   @@index([organizationId, warehouseId, warehouseZoneId, parentLocationId])
-  stockAdjustments    StockAdjustment[] @relation("StockAdjustmentLocation")
-  inventoryCountLines InventoryCountLine[] @relation("InventoryCountLineLocation")
-  purchaseOrderLines  PurchaseOrderLine[] @relation("PurchaseOrderLineLocation")
-  salesOrderLines     SalesOrderLine[] @relation("SalesOrderLineLocation")
 }
 
 model ProductLot {
-  id               String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId   String          @db.Uuid
-  productId        String          @db.Uuid
-  lotNumber        String          @db.VarChar(100)
-  supplierLotNumber String?        @db.VarChar(100)
-  manufacturedAt   DateTime?       @db.Date
-  expiresAt        DateTime?       @db.Date
-  createdAt        DateTime        @default(now()) @db.Timestamptz(6)
-  updatedAt        DateTime        @default(now()) @updatedAt @db.Timestamptz(6)
-  organization     Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  product          Product         @relation(fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  serials          ProductSerial[]
-  stockBalances    StockBalance[]    @relation("StockBalanceLot")
-  stockReservations StockReservation[] @relation("StockReservationLot")
-  movementSources  StockMovement[]   @relation("StockMovementSourceLot")
-  movementDestinations StockMovement[] @relation("StockMovementDestinationLot")
+  id                    String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String                @db.Uuid
+  productId             String                @db.Uuid
+  lotNumber             String                @db.VarChar(100)
+  supplierLotNumber     String?               @db.VarChar(100)
+  manufacturedAt        DateTime?             @db.Date
+  expiresAt             DateTime?             @db.Date
+  createdAt             DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime              @default(now()) @updatedAt @db.Timestamptz(6)
+  organization          Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  product               Product               @relation(fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  serials               ProductSerial[]
+  stockBalances         StockBalance[]        @relation("StockBalanceLot")
+  stockReservations     StockReservation[]    @relation("StockReservationLot")
+  movementSources       StockMovement[]       @relation("StockMovementSourceLot")
+  movementDestinations  StockMovement[]       @relation("StockMovementDestinationLot")
+  stockAdjustments      StockAdjustment[]     @relation("StockAdjustmentLot")
+  inventoryCountLines   InventoryCountLine[]  @relation("InventoryCountLineLot")
+  transferDiscrepancies TransferDiscrepancy[] @relation("TransferDiscrepancyLot")
+  goodsReceiptLines     GoodsReceiptLine[]    @relation("GoodsReceiptLineLot")
+  salesShipmentLines    SalesShipmentLine[]   @relation("SalesShipmentLineLot")
+  customerReturnLines   CustomerReturnLine[]  @relation("CustomerReturnLineLot")
+  supplierReturnLines   SupplierReturnLine[]  @relation("SupplierReturnLineLot")
 
   @@unique([organizationId, id])
   @@unique([organizationId, productId, id])
   @@unique([organizationId, productId, lotNumber])
   @@index([organizationId, productId, expiresAt])
-  stockAdjustments    StockAdjustment[] @relation("StockAdjustmentLot")
-  inventoryCountLines InventoryCountLine[] @relation("InventoryCountLineLot")
-  transferDiscrepancies TransferDiscrepancy[] @relation("TransferDiscrepancyLot")
-  goodsReceiptLines     GoodsReceiptLine[]   @relation("GoodsReceiptLineLot")
-  salesShipmentLines    SalesShipmentLine[] @relation("SalesShipmentLineLot")
 }
 
 model ProductSerial {
-  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String       @db.Uuid
-  productId      String       @db.Uuid
-  lotId          String?      @db.Uuid
-  serialNumber   String       @db.VarChar(100)
-  status         SerialStatus @default(RECEIVED)
-  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz(6)
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  product        Product      @relation(fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  lot            ProductLot?  @relation(fields: [organizationId, productId, lotId], references: [organizationId, productId, id], onDelete: Restrict, onUpdate: NoAction)
-  stockMovementLinks StockMovementSerial[] @relation("StockMovementSerialSerial")
-  goodsReceiptLineSerials GoodsReceiptLineSerial[] @relation("GoodsReceiptLineSerialSerial")
-  salesShipmentLineSerials SalesShipmentLineSerial[] @relation("SalesShipmentLineSerialSerial")
+  id                        String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId            String                     @db.Uuid
+  productId                 String                     @db.Uuid
+  lotId                     String?                    @db.Uuid
+  serialNumber              String                     @db.VarChar(100)
+  status                    SerialStatus               @default(RECEIVED)
+  createdAt                 DateTime                   @default(now()) @db.Timestamptz(6)
+  updatedAt                 DateTime                   @default(now()) @updatedAt @db.Timestamptz(6)
+  organization              Organization               @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  product                   Product                    @relation(fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  lot                       ProductLot?                @relation(fields: [organizationId, productId, lotId], references: [organizationId, productId, id], onDelete: Restrict, onUpdate: NoAction)
+  stockMovementLinks        StockMovementSerial[]      @relation("StockMovementSerialSerial")
+  goodsReceiptLineSerials   GoodsReceiptLineSerial[]   @relation("GoodsReceiptLineSerialSerial")
+  salesShipmentLineSerials  SalesShipmentLineSerial[]  @relation("SalesShipmentLineSerialSerial")
+  customerReturnLineSerials CustomerReturnLineSerial[] @relation("CustomerReturnLineSerialSerial")
+  supplierReturnLineSerials SupplierReturnLineSerial[] @relation("SupplierReturnLineSerialSerial")
 
   @@unique([organizationId, id])
   @@unique([organizationId, productId, serialNumber])
@@ -598,21 +614,21 @@ model ProductSerial {
 }
 
 model StockBalance {
-  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId        String   @db.Uuid
-  productId             String   @db.Uuid
-  warehouseId           String   @db.Uuid
-  storageLocationId     String   @db.Uuid
-  lotId                 String?  @db.Uuid
-  onHandQuantity        Decimal  @default(0) @db.Decimal(18, 6)
-  reservedQuantity      Decimal  @default(0) @db.Decimal(18, 6)
-  quarantinedQuantity   Decimal  @default(0) @db.Decimal(18, 6)
-  createdAt             DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt             DateTime @default(now()) @updatedAt @db.Timestamptz(6)
-  organization          Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  product               Product         @relation("StockBalanceProduct", fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  storageLocation       StorageLocation @relation("StockBalanceLocation", fields: [organizationId, warehouseId, storageLocationId], references: [organizationId, warehouseId, id], onDelete: Restrict, onUpdate: NoAction)
-  lot                   ProductLot?     @relation("StockBalanceLot", fields: [organizationId, productId, lotId], references: [organizationId, productId, id], onDelete: Restrict, onUpdate: NoAction)
+  id                  String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String          @db.Uuid
+  productId           String          @db.Uuid
+  warehouseId         String          @db.Uuid
+  storageLocationId   String          @db.Uuid
+  lotId               String?         @db.Uuid
+  onHandQuantity      Decimal         @default(0) @db.Decimal(18, 6)
+  reservedQuantity    Decimal         @default(0) @db.Decimal(18, 6)
+  quarantinedQuantity Decimal         @default(0) @db.Decimal(18, 6)
+  createdAt           DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime        @default(now()) @updatedAt @db.Timestamptz(6)
+  organization        Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  product             Product         @relation("StockBalanceProduct", fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  storageLocation     StorageLocation @relation("StockBalanceLocation", fields: [organizationId, warehouseId, storageLocationId], references: [organizationId, warehouseId, id], onDelete: Restrict, onUpdate: NoAction)
+  lot                 ProductLot?     @relation("StockBalanceLot", fields: [organizationId, productId, lotId], references: [organizationId, productId, id], onDelete: Restrict, onUpdate: NoAction)
 
   @@unique([organizationId, id])
   @@index([organizationId, productId])
@@ -620,53 +636,57 @@ model StockBalance {
 }
 
 model StockMovement {
-  id                     String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId         String         @db.Uuid
+  id                     String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId         String                  @db.Uuid
   movementType           MovementType
-  quantity               Decimal        @db.Decimal(18, 6)
-  productId              String         @db.Uuid
-  baseUnitId             String         @db.Uuid
-  sourceWarehouseId      String?        @db.Uuid
-  sourceLocationId       String?        @db.Uuid
-  sourceLotId            String?        @db.Uuid
-  destinationWarehouseId String?        @db.Uuid
-  destinationLocationId  String?        @db.Uuid
-  destinationLotId       String?        @db.Uuid
-  sourceState            MovementState  @default(ON_HAND)
-  destinationState       MovementState  @default(ON_HAND)
-  businessReferenceType  String?        @db.Text
-  businessReferenceId    String?        @db.Text
-  actorUserId            String         @db.Uuid
-  occurredAt             DateTime       @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
-  operation              String         @db.Text
-  idempotencyKey         String         @db.Text
-  legNo                  Int            @default(0) @db.SmallInt
-  transferGroupId        String?        @db.Uuid
-  reversalOfMovementId   String?        @db.Uuid
-  productionGroupId      String?        @db.Uuid
-  reservationId          String?        @db.Uuid
-  adjustmentId           String?        @db.Uuid
-  countLineId            String?        @db.Uuid
-  discrepancyId          String?        @db.Uuid
-  createdAt              DateTime       @default(now()) @db.Timestamptz(6)
-  organization           Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  product                Product         @relation("StockMovementProduct", fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  baseUnit               UnitOfMeasure   @relation("StockMovementBaseUnit", fields: [organizationId, baseUnitId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  sourceLocation         StorageLocation? @relation("StockMovementSourceLocation", fields: [organizationId, sourceWarehouseId, sourceLocationId], references: [organizationId, warehouseId, id], onDelete: Restrict, onUpdate: NoAction)
-  destinationLocation    StorageLocation? @relation("StockMovementDestinationLocation", fields: [organizationId, destinationWarehouseId, destinationLocationId], references: [organizationId, warehouseId, id], onDelete: Restrict, onUpdate: NoAction)
-  sourceLot              ProductLot?     @relation("StockMovementSourceLot", fields: [organizationId, productId, sourceLotId], references: [organizationId, productId, id], onDelete: Restrict, onUpdate: NoAction)
-  destinationLot         ProductLot?     @relation("StockMovementDestinationLot", fields: [organizationId, productId, destinationLotId], references: [organizationId, productId, id], onDelete: Restrict, onUpdate: NoAction)
-  actorUser              AppUser         @relation("StockMovementActor", fields: [organizationId, actorUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  reversalOf             StockMovement?  @relation("StockMovementReversal", fields: [organizationId, reversalOfMovementId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  reversals              StockMovement[] @relation("StockMovementReversal")
-  reservation            StockReservation? @relation("StockMovementReservation", fields: [organizationId, reservationId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  adjustment             StockAdjustment? @relation("StockMovementAdjustment", fields: [organizationId, adjustmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  countLine              InventoryCountLine? @relation("StockMovementCountLine", fields: [organizationId, countLineId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  discrepancy            TransferDiscrepancy? @relation("StockMovementDiscrepancy", fields: [organizationId, discrepancyId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  goodsReceiptLines   GoodsReceiptLine[]   @relation("GoodsReceiptLineMovement")
-  salesShipmentLines  SalesShipmentLine[]  @relation("SalesShipmentLineMovement")
-  serialLinks            StockMovementSerial[] @relation("StockMovementSerialMovement")
+  quantity               Decimal                 @db.Decimal(18, 6)
+  productId              String                  @db.Uuid
+  baseUnitId             String                  @db.Uuid
+  sourceWarehouseId      String?                 @db.Uuid
+  sourceLocationId       String?                 @db.Uuid
+  sourceLotId            String?                 @db.Uuid
+  destinationWarehouseId String?                 @db.Uuid
+  destinationLocationId  String?                 @db.Uuid
+  destinationLotId       String?                 @db.Uuid
+  sourceState            MovementState           @default(ON_HAND)
+  destinationState       MovementState           @default(ON_HAND)
+  businessReferenceType  String?                 @db.Text
+  businessReferenceId    String?                 @db.Text
+  actorUserId            String                  @db.Uuid
+  occurredAt             DateTime                @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  operation              String                  @db.Text
+  idempotencyKey         String                  @db.Text
+  legNo                  Int                     @default(0) @db.SmallInt
+  transferGroupId        String?                 @db.Uuid
+  reversalOfMovementId   String?                 @db.Uuid
+  productionGroupId      String?                 @db.Uuid
+  reservationId          String?                 @db.Uuid
+  adjustmentId           String?                 @db.Uuid
+  countLineId            String?                 @db.Uuid
+  discrepancyId          String?                 @db.Uuid
+  createdAt              DateTime                @default(now()) @db.Timestamptz(6)
+  organization           Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  product                Product                 @relation("StockMovementProduct", fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  baseUnit               UnitOfMeasure           @relation("StockMovementBaseUnit", fields: [organizationId, baseUnitId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  sourceLocation         StorageLocation?        @relation("StockMovementSourceLocation", fields: [organizationId, sourceWarehouseId, sourceLocationId], references: [organizationId, warehouseId, id], onDelete: Restrict, onUpdate: NoAction)
+  destinationLocation    StorageLocation?        @relation("StockMovementDestinationLocation", fields: [organizationId, destinationWarehouseId, destinationLocationId], references: [organizationId, warehouseId, id], onDelete: Restrict, onUpdate: NoAction)
+  sourceLot              ProductLot?             @relation("StockMovementSourceLot", fields: [organizationId, productId, sourceLotId], references: [organizationId, productId, id], onDelete: Restrict, onUpdate: NoAction)
+  destinationLot         ProductLot?             @relation("StockMovementDestinationLot", fields: [organizationId, productId, destinationLotId], references: [organizationId, productId, id], onDelete: Restrict, onUpdate: NoAction)
+  actorUser              AppUser                 @relation("StockMovementActor", fields: [organizationId, actorUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  reversalOf             StockMovement?          @relation("StockMovementReversal", fields: [organizationId, reversalOfMovementId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  reversals              StockMovement[]         @relation("StockMovementReversal")
+  reservation            StockReservation?       @relation("StockMovementReservation", fields: [organizationId, reservationId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  adjustment             StockAdjustment?        @relation("StockMovementAdjustment", fields: [organizationId, adjustmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  countLine              InventoryCountLine?     @relation("StockMovementCountLine", fields: [organizationId, countLineId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  discrepancy            TransferDiscrepancy?    @relation("StockMovementDiscrepancy", fields: [organizationId, discrepancyId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  goodsReceiptLines      GoodsReceiptLine[]      @relation("GoodsReceiptLineMovement")
+  salesShipmentLines     SalesShipmentLine[]     @relation("SalesShipmentLineMovement")
+  customerReturnLines    CustomerReturnLine[]    @relation("CustomerReturnLineMovement")
+  supplierReturnLines    SupplierReturnLine[]    @relation("SupplierReturnLineMovement")
+  serialLinks            StockMovementSerial[]   @relation("StockMovementSerialMovement")
   reservationEvents      StockReservationEvent[] @relation("StockReservationEventMovement")
+  adjustmentPostedFor    StockAdjustment[]       @relation("StockAdjustmentPostedMovement")
+  countLinePostedFor     InventoryCountLine[]    @relation("InventoryCountLinePostedMovement")
 
   @@unique([organizationId, id])
   @@unique([organizationId, operation, idempotencyKey, legNo])
@@ -677,19 +697,17 @@ model StockMovement {
   @@index([organizationId, adjustmentId])
   @@index([organizationId, countLineId])
   @@index([organizationId, discrepancyId])
-  adjustmentPostedFor StockAdjustment[] @relation("StockAdjustmentPostedMovement")
-  countLinePostedFor  InventoryCountLine[] @relation("InventoryCountLinePostedMovement")
 }
 
 model StockMovementSerial {
-  id                 String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId     String       @db.Uuid
-  movementId         String       @db.Uuid
-  serialId           String       @db.Uuid
+  id                 String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId     String        @db.Uuid
+  movementId         String        @db.Uuid
+  serialId           String        @db.Uuid
   serialStatusBefore SerialStatus
   serialStatusAfter  SerialStatus
-  createdAt          DateTime     @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
-  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  createdAt          DateTime      @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  organization       Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   movement           StockMovement @relation("StockMovementSerialMovement", fields: [organizationId, movementId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
   serial             ProductSerial @relation("StockMovementSerialSerial", fields: [organizationId, serialId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
 
@@ -699,30 +717,30 @@ model StockMovementSerial {
 }
 
 model StockReservation {
-  id                    String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId        String            @db.Uuid
-  productId             String            @db.Uuid
-  warehouseId           String            @db.Uuid
-  storageLocationId     String            @db.Uuid
-  lotId                 String?           @db.Uuid
-  quantity              Decimal           @db.Decimal(18, 6)
-  quantityConsumed      Decimal           @default(0) @db.Decimal(18, 6)
-  status                ReservationStatus @default(ACTIVE)
-  businessReferenceType String?           @db.Text
-  businessReferenceId   String?           @db.Text
-  expiresAt             DateTime?         @db.Timestamptz(6)
-  createdByUserId       String            @db.Uuid
-  createdAt             DateTime          @default(now()) @db.Timestamptz(6)
-  updatedAt             DateTime          @default(now()) @updatedAt @db.Timestamptz(6)
-  organization          Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  product               Product           @relation("StockReservationProduct", fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  storageLocation       StorageLocation   @relation("StockReservationLocation", fields: [organizationId, warehouseId, storageLocationId], references: [organizationId, warehouseId, id], onDelete: Restrict, onUpdate: NoAction)
-  lot                   ProductLot?       @relation("StockReservationLot", fields: [organizationId, productId, lotId], references: [organizationId, productId, id], onDelete: Restrict, onUpdate: NoAction)
-  createdByUser         AppUser           @relation("StockReservationCreator", fields: [organizationId, createdByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  events                StockReservationEvent[]
-  movements             StockMovement[]   @relation("StockMovementReservation")
+  id                        String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId            String                     @db.Uuid
+  productId                 String                     @db.Uuid
+  warehouseId               String                     @db.Uuid
+  storageLocationId         String                     @db.Uuid
+  lotId                     String?                    @db.Uuid
+  quantity                  Decimal                    @db.Decimal(18, 6)
+  quantityConsumed          Decimal                    @default(0) @db.Decimal(18, 6)
+  status                    ReservationStatus          @default(ACTIVE)
+  businessReferenceType     String?                    @db.Text
+  businessReferenceId       String?                    @db.Text
+  expiresAt                 DateTime?                  @db.Timestamptz(6)
+  createdByUserId           String                     @db.Uuid
+  createdAt                 DateTime                   @default(now()) @db.Timestamptz(6)
+  updatedAt                 DateTime                   @default(now()) @updatedAt @db.Timestamptz(6)
+  organization              Organization               @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  product                   Product                    @relation("StockReservationProduct", fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  storageLocation           StorageLocation            @relation("StockReservationLocation", fields: [organizationId, warehouseId, storageLocationId], references: [organizationId, warehouseId, id], onDelete: Restrict, onUpdate: NoAction)
+  lot                       ProductLot?                @relation("StockReservationLot", fields: [organizationId, productId, lotId], references: [organizationId, productId, id], onDelete: Restrict, onUpdate: NoAction)
+  createdByUser             AppUser                    @relation("StockReservationCreator", fields: [organizationId, createdByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  events                    StockReservationEvent[]
+  movements                 StockMovement[]            @relation("StockMovementReservation")
   salesOrderLineReservation SalesOrderLineReservation? @relation("SalesOrderLineReservationReservation")
-  salesShipmentLines        SalesShipmentLine[] @relation("SalesShipmentLineReservation")
+  salesShipmentLines        SalesShipmentLine[]        @relation("SalesShipmentLineReservation")
 
   @@unique([organizationId, id])
   @@index([organizationId, productId])
@@ -750,19 +768,19 @@ model StockReservationEvent {
 }
 
 model IdempotencyRecord {
-  organizationId String           @db.Uuid
-  operation      String           @db.Text
-  idempotencyKey String           @db.Text
-  payloadHash    String           @db.Char(64)
+  organizationId String            @db.Uuid
+  operation      String            @db.Text
+  idempotencyKey String            @db.Text
+  payloadHash    String            @db.Char(64)
   status         IdempotencyStatus @default(PROCESSING)
-  responseType   String?          @db.Text
-  responseId     String?          @db.Text
-  actorUserId    String           @db.Uuid
-  createdAt      DateTime         @default(now()) @db.Timestamptz(6)
-  completedAt    DateTime?        @db.Timestamptz(6)
-  expiresAt      DateTime?        @db.Timestamptz(6)
-  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  actorUser      AppUser          @relation("IdempotencyActor", fields: [organizationId, actorUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  responseType   String?           @db.Text
+  responseId     String?           @db.Text
+  actorUserId    String            @db.Uuid
+  createdAt      DateTime          @default(now()) @db.Timestamptz(6)
+  completedAt    DateTime?         @db.Timestamptz(6)
+  expiresAt      DateTime?         @db.Timestamptz(6)
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  actorUser      AppUser           @relation("IdempotencyActor", fields: [organizationId, actorUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
 
   @@id([organizationId, operation, idempotencyKey])
   @@index([organizationId, actorUserId])
@@ -770,32 +788,32 @@ model IdempotencyRecord {
 }
 
 model StockAdjustment {
-  id                  String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId      String           @db.Uuid
-  productId           String           @db.Uuid
-  warehouseId         String           @db.Uuid
-  storageLocationId   String           @db.Uuid
-  lotId               String?          @db.Uuid
-  state               MovementState    @default(ON_HAND)
-  quantityDelta       Decimal          @db.Decimal(18, 6)
-  reasonCode          String           @db.Text
-  note                String?          @db.Text
-  status              AdjustmentStatus @default(DRAFT)
-  createdByUserId     String           @db.Uuid
-  approvedByUserId    String?          @db.Uuid
-  approvedAt          DateTime?        @db.Timestamptz(6)
-  postedAt            DateTime?        @db.Timestamptz(6)
-  postedMovementId    String?          @db.Uuid
-  createdAt           DateTime         @default(now()) @db.Timestamptz(6)
-  updatedAt           DateTime         @default(now()) @updatedAt @db.Timestamptz(6)
-  organization        Organization     @relation("StockAdjustmentOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  product             Product          @relation("StockAdjustmentProduct", fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  storageLocation     StorageLocation  @relation("StockAdjustmentLocation", fields: [organizationId, warehouseId, storageLocationId], references: [organizationId, warehouseId, id], onDelete: Restrict, onUpdate: NoAction)
-  lot                 ProductLot?      @relation("StockAdjustmentLot", fields: [organizationId, productId, lotId], references: [organizationId, productId, id], onDelete: Restrict, onUpdate: NoAction)
-  createdByUser       AppUser          @relation("StockAdjustmentCreatedBy", fields: [organizationId, createdByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  approvedByUser      AppUser?         @relation("StockAdjustmentApprovedBy", fields: [organizationId, approvedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  postedMovement      StockMovement?   @relation("StockAdjustmentPostedMovement", fields: [organizationId, postedMovementId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  movements           StockMovement[]  @relation("StockMovementAdjustment")
+  id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String           @db.Uuid
+  productId         String           @db.Uuid
+  warehouseId       String           @db.Uuid
+  storageLocationId String           @db.Uuid
+  lotId             String?          @db.Uuid
+  state             MovementState    @default(ON_HAND)
+  quantityDelta     Decimal          @db.Decimal(18, 6)
+  reasonCode        String           @db.Text
+  note              String?          @db.Text
+  status            AdjustmentStatus @default(DRAFT)
+  createdByUserId   String           @db.Uuid
+  approvedByUserId  String?          @db.Uuid
+  approvedAt        DateTime?        @db.Timestamptz(6)
+  postedAt          DateTime?        @db.Timestamptz(6)
+  postedMovementId  String?          @db.Uuid
+  createdAt         DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime         @default(now()) @updatedAt @db.Timestamptz(6)
+  organization      Organization     @relation("StockAdjustmentOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  product           Product          @relation("StockAdjustmentProduct", fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  storageLocation   StorageLocation  @relation("StockAdjustmentLocation", fields: [organizationId, warehouseId, storageLocationId], references: [organizationId, warehouseId, id], onDelete: Restrict, onUpdate: NoAction)
+  lot               ProductLot?      @relation("StockAdjustmentLot", fields: [organizationId, productId, lotId], references: [organizationId, productId, id], onDelete: Restrict, onUpdate: NoAction)
+  createdByUser     AppUser          @relation("StockAdjustmentCreatedBy", fields: [organizationId, createdByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  approvedByUser    AppUser?         @relation("StockAdjustmentApprovedBy", fields: [organizationId, approvedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  postedMovement    StockMovement?   @relation("StockAdjustmentPostedMovement", fields: [organizationId, postedMovementId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  movements         StockMovement[]  @relation("StockMovementAdjustment")
 
   @@unique([organizationId, id])
   @@index([organizationId, status])
@@ -803,49 +821,49 @@ model StockAdjustment {
 }
 
 model InventoryCount {
-  id             String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String               @db.Uuid
-  warehouseId    String               @db.Uuid
-  status         InventoryCountStatus @default(PLANNED)
-  snapshotAt     DateTime             @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
-  createdByUserId String              @db.Uuid
-  approvedByUserId String?             @db.Uuid
-  approvedAt     DateTime?            @db.Timestamptz(6)
-  postedAt       DateTime?            @db.Timestamptz(6)
-  createdAt      DateTime             @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime             @default(now()) @updatedAt @db.Timestamptz(6)
-  organization   Organization         @relation("InventoryCountOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  warehouse      Warehouse            @relation("InventoryCountWarehouse", fields: [organizationId, warehouseId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  createdByUser  AppUser              @relation("InventoryCountCreatedBy", fields: [organizationId, createdByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  approvedByUser AppUser?             @relation("InventoryCountApprovedBy", fields: [organizationId, approvedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  lines          InventoryCountLine[]
+  id               String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String               @db.Uuid
+  warehouseId      String               @db.Uuid
+  status           InventoryCountStatus @default(PLANNED)
+  snapshotAt       DateTime             @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  createdByUserId  String               @db.Uuid
+  approvedByUserId String?              @db.Uuid
+  approvedAt       DateTime?            @db.Timestamptz(6)
+  postedAt         DateTime?            @db.Timestamptz(6)
+  createdAt        DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime             @default(now()) @updatedAt @db.Timestamptz(6)
+  organization     Organization         @relation("InventoryCountOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  warehouse        Warehouse            @relation("InventoryCountWarehouse", fields: [organizationId, warehouseId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  createdByUser    AppUser              @relation("InventoryCountCreatedBy", fields: [organizationId, createdByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  approvedByUser   AppUser?             @relation("InventoryCountApprovedBy", fields: [organizationId, approvedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  lines            InventoryCountLine[]
 
   @@unique([organizationId, id])
   @@index([organizationId, warehouseId, status])
 }
 
 model InventoryCountLine {
-  id                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId    String        @db.Uuid
-  countId           String        @db.Uuid
-  productId         String        @db.Uuid
-  warehouseId       String        @db.Uuid
-  storageLocationId String        @db.Uuid
-  lotId             String?       @db.Uuid
-  bucket            CountBucket   @default(UNQUARANTINED)
-  expectedQuantity  Decimal       @db.Decimal(18, 6)
-  countedQuantity   Decimal?      @db.Decimal(18, 6)
-  countedAt         DateTime?     @db.Timestamptz(6)
-  varianceQuantity  Decimal?      @db.Decimal(18, 6)
-  postedMovementId  String?       @db.Uuid
-  createdAt         DateTime      @default(now()) @db.Timestamptz(6)
-  updatedAt         DateTime      @default(now()) @updatedAt @db.Timestamptz(6)
-  organization      Organization  @relation("InventoryCountLineOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  count             InventoryCount @relation(fields: [organizationId, countId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  product           Product       @relation("InventoryCountLineProduct", fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String          @db.Uuid
+  countId           String          @db.Uuid
+  productId         String          @db.Uuid
+  warehouseId       String          @db.Uuid
+  storageLocationId String          @db.Uuid
+  lotId             String?         @db.Uuid
+  bucket            CountBucket     @default(UNQUARANTINED)
+  expectedQuantity  Decimal         @db.Decimal(18, 6)
+  countedQuantity   Decimal?        @db.Decimal(18, 6)
+  countedAt         DateTime?       @db.Timestamptz(6)
+  varianceQuantity  Decimal?        @db.Decimal(18, 6)
+  postedMovementId  String?         @db.Uuid
+  createdAt         DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime        @default(now()) @updatedAt @db.Timestamptz(6)
+  organization      Organization    @relation("InventoryCountLineOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  count             InventoryCount  @relation(fields: [organizationId, countId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  product           Product         @relation("InventoryCountLineProduct", fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
   storageLocation   StorageLocation @relation("InventoryCountLineLocation", fields: [organizationId, warehouseId, storageLocationId], references: [organizationId, warehouseId, id], onDelete: Restrict, onUpdate: NoAction)
-  lot               ProductLot?   @relation("InventoryCountLineLot", fields: [organizationId, productId, lotId], references: [organizationId, productId, id], onDelete: Restrict, onUpdate: NoAction)
-  postedMovement    StockMovement? @relation("InventoryCountLinePostedMovement", fields: [organizationId, postedMovementId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  lot               ProductLot?     @relation("InventoryCountLineLot", fields: [organizationId, productId, lotId], references: [organizationId, productId, id], onDelete: Restrict, onUpdate: NoAction)
+  postedMovement    StockMovement?  @relation("InventoryCountLinePostedMovement", fields: [organizationId, postedMovementId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
   movements         StockMovement[] @relation("StockMovementCountLine")
 
   @@unique([organizationId, id])
@@ -854,26 +872,26 @@ model InventoryCountLine {
 }
 
 model TransferDiscrepancy {
-  id               String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId   String                   @db.Uuid
-  transferGroupId  String                   @db.Uuid
-  productId        String                   @db.Uuid
-  lotId            String?                  @db.Uuid
-  quantity         Decimal                  @db.Decimal(18, 6)
-  resolvedQuantity Decimal                  @default(0) @db.Decimal(18, 6)
+  id               String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String                    @db.Uuid
+  transferGroupId  String                    @db.Uuid
+  productId        String                    @db.Uuid
+  lotId            String?                   @db.Uuid
+  quantity         Decimal                   @db.Decimal(18, 6)
+  resolvedQuantity Decimal                   @default(0) @db.Decimal(18, 6)
   status           TransferDiscrepancyStatus @default(OPEN)
-  resolutionNote   String?                  @db.Text
-  createdByUserId  String                   @db.Uuid
-  approvedByUserId String?                  @db.Uuid
-  approvedAt       DateTime?                @db.Timestamptz(6)
-  createdAt        DateTime                 @default(now()) @db.Timestamptz(6)
-  updatedAt        DateTime                 @default(now()) @updatedAt @db.Timestamptz(6)
-  organization     Organization             @relation("TransferDiscrepancyOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  product          Product                  @relation("TransferDiscrepancyProduct", fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  lot              ProductLot?              @relation("TransferDiscrepancyLot", fields: [organizationId, productId, lotId], references: [organizationId, productId, id], onDelete: Restrict, onUpdate: NoAction)
-  createdByUser    AppUser                  @relation("TransferDiscrepancyCreatedBy", fields: [organizationId, createdByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  approvedByUser   AppUser?                 @relation("TransferDiscrepancyApprovedBy", fields: [organizationId, approvedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  movements        StockMovement[]          @relation("StockMovementDiscrepancy")
+  resolutionNote   String?                   @db.Text
+  createdByUserId  String                    @db.Uuid
+  approvedByUserId String?                   @db.Uuid
+  approvedAt       DateTime?                 @db.Timestamptz(6)
+  createdAt        DateTime                  @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime                  @default(now()) @updatedAt @db.Timestamptz(6)
+  organization     Organization              @relation("TransferDiscrepancyOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  product          Product                   @relation("TransferDiscrepancyProduct", fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  lot              ProductLot?               @relation("TransferDiscrepancyLot", fields: [organizationId, productId, lotId], references: [organizationId, productId, id], onDelete: Restrict, onUpdate: NoAction)
+  createdByUser    AppUser                   @relation("TransferDiscrepancyCreatedBy", fields: [organizationId, createdByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  approvedByUser   AppUser?                  @relation("TransferDiscrepancyApprovedBy", fields: [organizationId, approvedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  movements        StockMovement[]           @relation("StockMovementDiscrepancy")
 
   @@unique([organizationId, id])
   @@index([organizationId, transferGroupId])
@@ -902,20 +920,20 @@ enum GoodsReceiptStatus {
 }
 
 model Supplier {
-  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String         @db.Uuid
-  code           String         @db.Text
-  name           String         @db.Text
-  status         SupplierStatus @default(ACTIVE)
-  contactName    String?        @db.Text
-  contactEmail   String?        @db.Text
-  contactPhone   String?        @db.Text
-  taxId          String?        @db.Text
-  currencyCode   String?        @db.Text
-  paymentTerms   String?        @db.Text
-  createdAt      DateTime       @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime       @default(now()) @updatedAt @db.Timestamptz(6)
-  organization   Organization   @relation("SupplierOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String          @db.Uuid
+  code           String          @db.Text
+  name           String          @db.Text
+  status         SupplierStatus  @default(ACTIVE)
+  contactName    String?         @db.Text
+  contactEmail   String?         @db.Text
+  contactPhone   String?         @db.Text
+  taxId          String?         @db.Text
+  currencyCode   String?         @db.Text
+  paymentTerms   String?         @db.Text
+  createdAt      DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime        @default(now()) @updatedAt @db.Timestamptz(6)
+  organization   Organization    @relation("SupplierOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   purchaseOrders PurchaseOrder[]
 
   @@unique([organizationId, id])
@@ -924,27 +942,28 @@ model Supplier {
 }
 
 model PurchaseOrder {
-  id               String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId   String              @db.Uuid
-  supplierId       String              @db.Uuid
-  poNumber         String              @db.Text
-  status           PurchaseOrderStatus @default(DRAFT)
-  createdByUserId  String              @db.Uuid
-  approvedByUserId String?             @db.Uuid
-  approvedAt       DateTime?           @db.Timestamptz(6)
-  submittedAt      DateTime?           @db.Timestamptz(6)
-  cancelledAt      DateTime?           @db.Timestamptz(6)
-  cancelledByUserId String?            @db.Uuid
-  note             String?             @db.Text
-  createdAt        DateTime            @default(now()) @db.Timestamptz(6)
-  updatedAt        DateTime            @default(now()) @updatedAt @db.Timestamptz(6)
-  organization     Organization        @relation("PurchaseOrderOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  supplier         Supplier            @relation(fields: [organizationId, supplierId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  createdByUser    AppUser             @relation("PurchaseOrderCreatedBy", fields: [organizationId, createdByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  approvedByUser   AppUser?            @relation("PurchaseOrderApprovedBy", fields: [organizationId, approvedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  cancelledByUser  AppUser?            @relation("PurchaseOrderCancelledBy", fields: [organizationId, cancelledByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  lines            PurchaseOrderLine[]
-  goodsReceipts    GoodsReceipt[]
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String              @db.Uuid
+  supplierId        String              @db.Uuid
+  poNumber          String              @db.Text
+  status            PurchaseOrderStatus @default(DRAFT)
+  createdByUserId   String              @db.Uuid
+  approvedByUserId  String?             @db.Uuid
+  approvedAt        DateTime?           @db.Timestamptz(6)
+  submittedAt       DateTime?           @db.Timestamptz(6)
+  cancelledAt       DateTime?           @db.Timestamptz(6)
+  cancelledByUserId String?             @db.Uuid
+  note              String?             @db.Text
+  createdAt         DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime            @default(now()) @updatedAt @db.Timestamptz(6)
+  organization      Organization        @relation("PurchaseOrderOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  supplier          Supplier            @relation(fields: [organizationId, supplierId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  createdByUser     AppUser             @relation("PurchaseOrderCreatedBy", fields: [organizationId, createdByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  approvedByUser    AppUser?            @relation("PurchaseOrderApprovedBy", fields: [organizationId, approvedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  cancelledByUser   AppUser?            @relation("PurchaseOrderCancelledBy", fields: [organizationId, cancelledByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  lines             PurchaseOrderLine[]
+  goodsReceipts     GoodsReceipt[]
+  supplierReturns   SupplierReturn[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, poNumber])
@@ -953,30 +972,32 @@ model PurchaseOrder {
 }
 
 model PurchaseOrderLine {
-  id                        String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId            String          @db.Uuid
-  purchaseOrderId           String          @db.Uuid
-  lineNo                    Int
-  productId                 String          @db.Uuid
-  baseUnitId                String          @db.Uuid
-  orderedQuantity           Decimal         @db.Decimal(18, 6)
-  receivedQuantity          Decimal         @default(0) @db.Decimal(18, 6)
-  overReceiptTolerance      Decimal         @default(0) @db.Decimal(18, 6)
-  unitPrice                 Decimal?        @db.Decimal(18, 6)
-  currencyCode              String?         @db.Text
-  expectedDate              DateTime?       @db.Date
-  destinationWarehouseId    String          @db.Uuid
-  destinationStorageLocationId String        @db.Uuid
-  note                      String?         @db.Text
-  createdAt                 DateTime        @default(now()) @db.Timestamptz(6)
-  updatedAt                 DateTime        @default(now()) @updatedAt @db.Timestamptz(6)
-  organization              Organization    @relation("PurchaseOrderLineOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  purchaseOrder             PurchaseOrder   @relation(fields: [organizationId, purchaseOrderId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  product                   Product         @relation("PurchaseOrderLineProduct", fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  baseUnit                  UnitOfMeasure   @relation("PurchaseOrderLineUnit", fields: [organizationId, baseUnitId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  destinationWarehouse      Warehouse       @relation("PurchaseOrderLineWarehouse", fields: [organizationId, destinationWarehouseId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  destinationLocation       StorageLocation @relation("PurchaseOrderLineLocation", fields: [organizationId, destinationWarehouseId, destinationStorageLocationId], references: [organizationId, warehouseId, id], onDelete: Restrict, onUpdate: NoAction)
-  goodsReceiptLines         GoodsReceiptLine[]
+  id                           String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId               String               @db.Uuid
+  purchaseOrderId              String               @db.Uuid
+  lineNo                       Int
+  productId                    String               @db.Uuid
+  baseUnitId                   String               @db.Uuid
+  orderedQuantity              Decimal              @db.Decimal(18, 6)
+  receivedQuantity             Decimal              @default(0) @db.Decimal(18, 6)
+  returnedQuantity             Decimal              @default(0) @db.Decimal(18, 6)
+  overReceiptTolerance         Decimal              @default(0) @db.Decimal(18, 6)
+  unitPrice                    Decimal?             @db.Decimal(18, 6)
+  currencyCode                 String?              @db.Text
+  expectedDate                 DateTime?            @db.Date
+  destinationWarehouseId       String               @db.Uuid
+  destinationStorageLocationId String               @db.Uuid
+  note                         String?              @db.Text
+  createdAt                    DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt                    DateTime             @default(now()) @updatedAt @db.Timestamptz(6)
+  organization                 Organization         @relation("PurchaseOrderLineOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  purchaseOrder                PurchaseOrder        @relation(fields: [organizationId, purchaseOrderId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  product                      Product              @relation("PurchaseOrderLineProduct", fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  baseUnit                     UnitOfMeasure        @relation("PurchaseOrderLineUnit", fields: [organizationId, baseUnitId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  destinationWarehouse         Warehouse            @relation("PurchaseOrderLineWarehouse", fields: [organizationId, destinationWarehouseId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  destinationLocation          StorageLocation      @relation("PurchaseOrderLineLocation", fields: [organizationId, destinationWarehouseId, destinationStorageLocationId], references: [organizationId, warehouseId, id], onDelete: Restrict, onUpdate: NoAction)
+  goodsReceiptLines            GoodsReceiptLine[]
+  supplierReturnLines          SupplierReturnLine[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, purchaseOrderId, lineNo])
@@ -985,24 +1006,24 @@ model PurchaseOrderLine {
 }
 
 model GoodsReceipt {
-  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId   String            @db.Uuid
-  purchaseOrderId  String            @db.Uuid
-  receiptNumber    String            @db.Text
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String             @db.Uuid
+  purchaseOrderId  String             @db.Uuid
+  receiptNumber    String             @db.Text
   status           GoodsReceiptStatus @default(DRAFT)
-  createdByUserId  String            @db.Uuid
-  postedByUserId   String?           @db.Uuid
-  postedAt         DateTime?         @db.Timestamptz(6)
-  reversedAt       DateTime?         @db.Timestamptz(6)
-  reversedByUserId String?           @db.Uuid
-  note             String?           @db.Text
-  createdAt        DateTime          @default(now()) @db.Timestamptz(6)
-  updatedAt        DateTime          @default(now()) @updatedAt @db.Timestamptz(6)
-  organization     Organization      @relation("GoodsReceiptOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  purchaseOrder    PurchaseOrder     @relation(fields: [organizationId, purchaseOrderId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  createdByUser    AppUser           @relation("GoodsReceiptCreatedBy", fields: [organizationId, createdByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  postedByUser     AppUser?          @relation("GoodsReceiptPostedBy", fields: [organizationId, postedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  reversedByUser   AppUser?          @relation("GoodsReceiptReversedBy", fields: [organizationId, reversedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  createdByUserId  String             @db.Uuid
+  postedByUserId   String?            @db.Uuid
+  postedAt         DateTime?          @db.Timestamptz(6)
+  reversedAt       DateTime?          @db.Timestamptz(6)
+  reversedByUserId String?            @db.Uuid
+  note             String?            @db.Text
+  createdAt        DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime           @default(now()) @updatedAt @db.Timestamptz(6)
+  organization     Organization       @relation("GoodsReceiptOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  purchaseOrder    PurchaseOrder      @relation(fields: [organizationId, purchaseOrderId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  createdByUser    AppUser            @relation("GoodsReceiptCreatedBy", fields: [organizationId, createdByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  postedByUser     AppUser?           @relation("GoodsReceiptPostedBy", fields: [organizationId, postedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  reversedByUser   AppUser?           @relation("GoodsReceiptReversedBy", fields: [organizationId, reversedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
   lines            GoodsReceiptLine[]
 
   @@unique([organizationId, id])
@@ -1012,24 +1033,25 @@ model GoodsReceipt {
 }
 
 model GoodsReceiptLine {
-  id                 String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId     String        @db.Uuid
-  goodsReceiptId     String        @db.Uuid
-  purchaseOrderLineId String       @db.Uuid
-  lineNo             Int
-  receivedQuantity   Decimal       @db.Decimal(18, 6)
-  destinationState   MovementState @default(ON_HAND)
-  lotId              String?       @db.Uuid
-  movementId         String?       @db.Uuid
-  note               String?       @db.Text
-  createdAt          DateTime      @default(now()) @db.Timestamptz(6)
-  updatedAt          DateTime      @default(now()) @updatedAt @db.Timestamptz(6)
-  organization       Organization  @relation("GoodsReceiptLineOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  goodsReceipt       GoodsReceipt  @relation(fields: [organizationId, goodsReceiptId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  purchaseOrderLine  PurchaseOrderLine @relation(fields: [organizationId, purchaseOrderLineId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  lot                ProductLot?   @relation("GoodsReceiptLineLot", fields: [organizationId, lotId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  movement           StockMovement? @relation("GoodsReceiptLineMovement", fields: [organizationId, movementId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  serials            GoodsReceiptLineSerial[]
+  id                  String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String                   @db.Uuid
+  goodsReceiptId      String                   @db.Uuid
+  purchaseOrderLineId String                   @db.Uuid
+  lineNo              Int
+  receivedQuantity    Decimal                  @db.Decimal(18, 6)
+  destinationState    MovementState            @default(ON_HAND)
+  lotId               String?                  @db.Uuid
+  movementId          String?                  @db.Uuid
+  note                String?                  @db.Text
+  createdAt           DateTime                 @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime                 @default(now()) @updatedAt @db.Timestamptz(6)
+  organization        Organization             @relation("GoodsReceiptLineOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  goodsReceipt        GoodsReceipt             @relation(fields: [organizationId, goodsReceiptId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  purchaseOrderLine   PurchaseOrderLine        @relation(fields: [organizationId, purchaseOrderLineId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  lot                 ProductLot?              @relation("GoodsReceiptLineLot", fields: [organizationId, lotId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  movement            StockMovement?           @relation("GoodsReceiptLineMovement", fields: [organizationId, movementId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  serials             GoodsReceiptLineSerial[]
+  supplierReturnLines SupplierReturnLine[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, goodsReceiptId, lineNo])
@@ -1051,7 +1073,17 @@ model GoodsReceiptLineSerial {
   @@index([organizationId, productSerialId])
 }
 
+enum CustomerReturnStatus {
+  DRAFT
+  POSTED
+  REVERSED
+}
 
+enum SupplierReturnStatus {
+  DRAFT
+  POSTED
+  REVERSED
+}
 
 enum CustomerStatus {
   ACTIVE
@@ -1097,27 +1129,28 @@ model Customer {
 }
 
 model SalesOrder {
-  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId   String           @db.Uuid
-  customerId       String           @db.Uuid
-  soNumber         String           @db.Text
-  status           SalesOrderStatus @default(DRAFT)
-  createdByUserId  String           @db.Uuid
-  approvedByUserId String?          @db.Uuid
-  approvedAt       DateTime?        @db.Timestamptz(6)
-  submittedAt      DateTime?        @db.Timestamptz(6)
-  cancelledAt      DateTime?        @db.Timestamptz(6)
-  cancelledByUserId String?         @db.Uuid
-  note             String?          @db.Text
-  createdAt        DateTime         @default(now()) @db.Timestamptz(6)
-  updatedAt        DateTime         @default(now()) @updatedAt @db.Timestamptz(6)
-  organization     Organization     @relation("SalesOrderOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  customer         Customer         @relation(fields: [organizationId, customerId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  createdByUser    AppUser          @relation("SalesOrderCreatedBy", fields: [organizationId, createdByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  approvedByUser   AppUser?         @relation("SalesOrderApprovedBy", fields: [organizationId, approvedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  cancelledByUser  AppUser?         @relation("SalesOrderCancelledBy", fields: [organizationId, cancelledByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  lines            SalesOrderLine[]
-  shipments        SalesShipment[]
+  id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String           @db.Uuid
+  customerId        String           @db.Uuid
+  soNumber          String           @db.Text
+  status            SalesOrderStatus @default(DRAFT)
+  createdByUserId   String           @db.Uuid
+  approvedByUserId  String?          @db.Uuid
+  approvedAt        DateTime?        @db.Timestamptz(6)
+  submittedAt       DateTime?        @db.Timestamptz(6)
+  cancelledAt       DateTime?        @db.Timestamptz(6)
+  cancelledByUserId String?          @db.Uuid
+  note              String?          @db.Text
+  createdAt         DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime         @default(now()) @updatedAt @db.Timestamptz(6)
+  organization      Organization     @relation("SalesOrderOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  customer          Customer         @relation(fields: [organizationId, customerId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  createdByUser     AppUser          @relation("SalesOrderCreatedBy", fields: [organizationId, createdByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  approvedByUser    AppUser?         @relation("SalesOrderApprovedBy", fields: [organizationId, approvedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  cancelledByUser   AppUser?         @relation("SalesOrderCancelledBy", fields: [organizationId, cancelledByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  lines             SalesOrderLine[]
+  shipments         SalesShipment[]
+  customerReturns   CustomerReturn[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, soNumber])
@@ -1126,29 +1159,29 @@ model SalesOrder {
 }
 
 model SalesOrderLine {
-  id                      String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId          String          @db.Uuid
-  salesOrderId            String          @db.Uuid
+  id                      String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId          String                     @db.Uuid
+  salesOrderId            String                     @db.Uuid
   lineNo                  Int
-  productId               String          @db.Uuid
-  baseUnitId              String          @db.Uuid
-  orderedQuantity         Decimal         @db.Decimal(18, 6)
-  shippedQuantity         Decimal         @default(0) @db.Decimal(18, 6)
-  overShipmentTolerance   Decimal         @default(0) @db.Decimal(18, 6)
-  unitPrice               Decimal?        @db.Decimal(18, 6)
-  currencyCode            String?         @db.Text
-  requestedDate           DateTime?       @db.Date
-  sourceWarehouseId       String          @db.Uuid
-  sourceStorageLocationId String          @db.Uuid
-  note                    String?         @db.Text
-  createdAt               DateTime        @default(now()) @db.Timestamptz(6)
-  updatedAt               DateTime        @default(now()) @updatedAt @db.Timestamptz(6)
-  organization            Organization    @relation("SalesOrderLineOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  salesOrder              SalesOrder      @relation(fields: [organizationId, salesOrderId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  product                 Product         @relation("SalesOrderLineProduct", fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  baseUnit                UnitOfMeasure   @relation("SalesOrderLineUnit", fields: [organizationId, baseUnitId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  sourceWarehouse         Warehouse       @relation("SalesOrderLineWarehouse", fields: [organizationId, sourceWarehouseId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  sourceLocation          StorageLocation @relation("SalesOrderLineLocation", fields: [organizationId, sourceWarehouseId, sourceStorageLocationId], references: [organizationId, warehouseId, id], onDelete: Restrict, onUpdate: NoAction)
+  productId               String                     @db.Uuid
+  baseUnitId              String                     @db.Uuid
+  orderedQuantity         Decimal                    @db.Decimal(18, 6)
+  shippedQuantity         Decimal                    @default(0) @db.Decimal(18, 6)
+  overShipmentTolerance   Decimal                    @default(0) @db.Decimal(18, 6)
+  unitPrice               Decimal?                   @db.Decimal(18, 6)
+  currencyCode            String?                    @db.Text
+  requestedDate           DateTime?                  @db.Date
+  sourceWarehouseId       String                     @db.Uuid
+  sourceStorageLocationId String                     @db.Uuid
+  note                    String?                    @db.Text
+  createdAt               DateTime                   @default(now()) @db.Timestamptz(6)
+  updatedAt               DateTime                   @default(now()) @updatedAt @db.Timestamptz(6)
+  organization            Organization               @relation("SalesOrderLineOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  salesOrder              SalesOrder                 @relation(fields: [organizationId, salesOrderId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  product                 Product                    @relation("SalesOrderLineProduct", fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  baseUnit                UnitOfMeasure              @relation("SalesOrderLineUnit", fields: [organizationId, baseUnitId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  sourceWarehouse         Warehouse                  @relation("SalesOrderLineWarehouse", fields: [organizationId, sourceWarehouseId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  sourceLocation          StorageLocation            @relation("SalesOrderLineLocation", fields: [organizationId, sourceWarehouseId, sourceStorageLocationId], references: [organizationId, warehouseId, id], onDelete: Restrict, onUpdate: NoAction)
   reservationLink         SalesOrderLineReservation?
   shipmentLines           SalesShipmentLine[]
 
@@ -1159,13 +1192,13 @@ model SalesOrderLine {
 }
 
 model SalesOrderLineReservation {
-  id               String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId   String          @db.Uuid
-  salesOrderLineId String          @db.Uuid
-  reservationId    String          @db.Uuid
-  createdAt        DateTime        @default(now()) @db.Timestamptz(6)
-  organization     Organization    @relation("SalesOrderLineReservationOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  salesOrderLine   SalesOrderLine  @relation(fields: [organizationId, salesOrderLineId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String           @db.Uuid
+  salesOrderLineId String           @db.Uuid
+  reservationId    String           @db.Uuid
+  createdAt        DateTime         @default(now()) @db.Timestamptz(6)
+  organization     Organization     @relation("SalesOrderLineReservationOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  salesOrderLine   SalesOrderLine   @relation(fields: [organizationId, salesOrderLineId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
   reservation      StockReservation @relation("SalesOrderLineReservationReservation", fields: [organizationId, reservationId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
 
   @@unique([organizationId, id])
@@ -1201,26 +1234,27 @@ model SalesShipment {
 }
 
 model SalesShipmentLine {
-  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId   String        @db.Uuid
-  salesShipmentId  String        @db.Uuid
-  salesOrderLineId String        @db.Uuid
-  lineNo           Int
-  shippedQuantity  Decimal       @db.Decimal(18, 6)
-  sourceState      MovementState @default(ON_HAND)
-  lotId            String?       @db.Uuid
-  reservationId    String?       @db.Uuid
-  movementId       String?       @db.Uuid
-  note             String?       @db.Text
-  createdAt        DateTime      @default(now()) @db.Timestamptz(6)
-  updatedAt        DateTime      @default(now()) @updatedAt @db.Timestamptz(6)
-  organization     Organization  @relation("SalesShipmentLineOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  salesShipment    SalesShipment @relation(fields: [organizationId, salesShipmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  salesOrderLine   SalesOrderLine @relation(fields: [organizationId, salesOrderLineId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  lot              ProductLot?   @relation("SalesShipmentLineLot", fields: [organizationId, lotId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  reservation      StockReservation? @relation("SalesShipmentLineReservation", fields: [organizationId, reservationId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  movement         StockMovement? @relation("SalesShipmentLineMovement", fields: [organizationId, movementId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
-  serials          SalesShipmentLineSerial[]
+  id                  String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String                    @db.Uuid
+  salesShipmentId     String                    @db.Uuid
+  salesOrderLineId    String                    @db.Uuid
+  lineNo              Int
+  shippedQuantity     Decimal                   @db.Decimal(18, 6)
+  sourceState         MovementState             @default(ON_HAND)
+  lotId               String?                   @db.Uuid
+  reservationId       String?                   @db.Uuid
+  movementId          String?                   @db.Uuid
+  note                String?                   @db.Text
+  createdAt           DateTime                  @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime                  @default(now()) @updatedAt @db.Timestamptz(6)
+  organization        Organization              @relation("SalesShipmentLineOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  salesShipment       SalesShipment             @relation(fields: [organizationId, salesShipmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  salesOrderLine      SalesOrderLine            @relation(fields: [organizationId, salesOrderLineId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  lot                 ProductLot?               @relation("SalesShipmentLineLot", fields: [organizationId, lotId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  reservation         StockReservation?         @relation("SalesShipmentLineReservation", fields: [organizationId, reservationId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  movement            StockMovement?            @relation("SalesShipmentLineMovement", fields: [organizationId, movementId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  serials             SalesShipmentLineSerial[]
+  customerReturnLines CustomerReturnLine[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, salesShipmentId, lineNo])
@@ -1239,5 +1273,142 @@ model SalesShipmentLineSerial {
 
   @@unique([organizationId, id])
   @@unique([organizationId, salesShipmentLineId, productSerialId])
+  @@index([organizationId, productSerialId])
+}
+
+model CustomerReturn {
+  id               String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String               @db.Uuid
+  salesOrderId     String               @db.Uuid
+  returnNumber     String               @db.Text
+  status           CustomerReturnStatus @default(DRAFT)
+  createdByUserId  String               @db.Uuid
+  postedByUserId   String?              @db.Uuid
+  postedAt         DateTime?            @db.Timestamptz(6)
+  reversedAt       DateTime?            @db.Timestamptz(6)
+  reversedByUserId String?              @db.Uuid
+  note             String?              @db.Text
+  createdAt        DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime             @default(now()) @updatedAt @db.Timestamptz(6)
+  organization     Organization         @relation("CustomerReturnOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  salesOrder       SalesOrder           @relation(fields: [organizationId, salesOrderId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  createdByUser    AppUser              @relation("CustomerReturnCreatedBy", fields: [organizationId, createdByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  postedByUser     AppUser?             @relation("CustomerReturnPostedBy", fields: [organizationId, postedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  reversedByUser   AppUser?             @relation("CustomerReturnReversedBy", fields: [organizationId, reversedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  lines            CustomerReturnLine[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, returnNumber])
+  @@index([organizationId, salesOrderId])
+  @@index([organizationId, status])
+}
+
+model CustomerReturnLine {
+  id                  String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String                     @db.Uuid
+  customerReturnId    String                     @db.Uuid
+  salesShipmentLineId String                     @db.Uuid
+  lineNo              Int
+  returnedQuantity    Decimal                    @db.Decimal(18, 6)
+  destinationState    MovementState              @default(ON_HAND)
+  lotId               String?                    @db.Uuid
+  movementId          String?                    @db.Uuid
+  note                String?                    @db.Text
+  createdAt           DateTime                   @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime                   @default(now()) @updatedAt @db.Timestamptz(6)
+  organization        Organization               @relation("CustomerReturnLineOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  customerReturn      CustomerReturn             @relation(fields: [organizationId, customerReturnId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  salesShipmentLine   SalesShipmentLine          @relation(fields: [organizationId, salesShipmentLineId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  lot                 ProductLot?                @relation("CustomerReturnLineLot", fields: [organizationId, lotId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  movement            StockMovement?             @relation("CustomerReturnLineMovement", fields: [organizationId, movementId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  serials             CustomerReturnLineSerial[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, customerReturnId, lineNo])
+  @@index([organizationId, salesShipmentLineId])
+}
+
+model CustomerReturnLineSerial {
+  id                   String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId       String             @db.Uuid
+  customerReturnLineId String             @db.Uuid
+  productSerialId      String             @db.Uuid
+  createdAt            DateTime           @default(now()) @db.Timestamptz(6)
+  organization         Organization       @relation("CustomerReturnLineSerialOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  customerReturnLine   CustomerReturnLine @relation(fields: [organizationId, customerReturnLineId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  productSerial        ProductSerial      @relation("CustomerReturnLineSerialSerial", fields: [organizationId, productSerialId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, customerReturnLineId, productSerialId])
+  @@index([organizationId, productSerialId])
+}
+
+model SupplierReturn {
+  id               String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String               @db.Uuid
+  purchaseOrderId  String               @db.Uuid
+  returnNumber     String               @db.Text
+  status           SupplierReturnStatus @default(DRAFT)
+  createdByUserId  String               @db.Uuid
+  postedByUserId   String?              @db.Uuid
+  postedAt         DateTime?            @db.Timestamptz(6)
+  reversedAt       DateTime?            @db.Timestamptz(6)
+  reversedByUserId String?              @db.Uuid
+  note             String?              @db.Text
+  createdAt        DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime             @default(now()) @updatedAt @db.Timestamptz(6)
+  organization     Organization         @relation("SupplierReturnOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  purchaseOrder    PurchaseOrder        @relation(fields: [organizationId, purchaseOrderId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  createdByUser    AppUser              @relation("SupplierReturnCreatedBy", fields: [organizationId, createdByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  postedByUser     AppUser?             @relation("SupplierReturnPostedBy", fields: [organizationId, postedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  reversedByUser   AppUser?             @relation("SupplierReturnReversedBy", fields: [organizationId, reversedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  lines            SupplierReturnLine[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, returnNumber])
+  @@index([organizationId, purchaseOrderId])
+  @@index([organizationId, status])
+}
+
+model SupplierReturnLine {
+  id                  String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String                     @db.Uuid
+  supplierReturnId    String                     @db.Uuid
+  purchaseOrderLineId String                     @db.Uuid
+  goodsReceiptLineId  String?                    @db.Uuid
+  lineNo              Int
+  returnedQuantity    Decimal                    @db.Decimal(18, 6)
+  sourceState         MovementState              @default(ON_HAND)
+  lotId               String?                    @db.Uuid
+  movementId          String?                    @db.Uuid
+  note                String?                    @db.Text
+  createdAt           DateTime                   @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime                   @default(now()) @updatedAt @db.Timestamptz(6)
+  organization        Organization               @relation("SupplierReturnLineOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  supplierReturn      SupplierReturn             @relation(fields: [organizationId, supplierReturnId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  purchaseOrderLine   PurchaseOrderLine          @relation(fields: [organizationId, purchaseOrderLineId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  goodsReceiptLine    GoodsReceiptLine?          @relation(fields: [organizationId, goodsReceiptLineId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  lot                 ProductLot?                @relation("SupplierReturnLineLot", fields: [organizationId, lotId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  movement            StockMovement?             @relation("SupplierReturnLineMovement", fields: [organizationId, movementId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  serials             SupplierReturnLineSerial[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, supplierReturnId, lineNo])
+  @@index([organizationId, purchaseOrderLineId])
+  @@index([organizationId, goodsReceiptLineId])
+}
+
+model SupplierReturnLineSerial {
+  id                   String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId       String             @db.Uuid
+  supplierReturnLineId String             @db.Uuid
+  productSerialId      String             @db.Uuid
+  createdAt            DateTime           @default(now()) @db.Timestamptz(6)
+  organization         Organization       @relation("SupplierReturnLineSerialOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  supplierReturnLine   SupplierReturnLine @relation(fields: [organizationId, supplierReturnLineId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  productSerial        ProductSerial      @relation("SupplierReturnLineSerialSerial", fields: [organizationId, productSerialId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, supplierReturnLineId, productSerialId])
   @@index([organizationId, productSerialId])
 }

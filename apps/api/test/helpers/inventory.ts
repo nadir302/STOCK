@@ -628,3 +628,55 @@ export async function reverseSalesShipment(db: DbClient, input: {orgId:string;ac
   const r = await db.query<{id:string}>(`SELECT public."reverse_sales_shipment"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'reverse_sales_shipment',input.key,input.hash,input.shipmentId]);
   if(!r.rows[0]?.id) throw new Error('reverse_sales_shipment returned no id'); return r.rows[0].id;
 }
+
+export const DB5B_PERMISSIONS = [
+  ...DB5_PERMISSIONS,
+  'returns.read',
+  'returns.manage_customer_return',
+  'returns.manage_supplier_return',
+] as const;
+
+export async function createCustomerReturn(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;salesOrderId:string;returnNumber:string;note?:string|null;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."create_customer_return"($1,$2,$3,$4,$5,$6,$7,$8) AS id`,
+    [input.orgId,input.actorId,input.operation ?? 'create_customer_return',input.key,input.hash,input.salesOrderId,input.returnNumber,input.note ?? null]);
+  if(!r.rows[0]?.id) throw new Error('create_customer_return returned no id'); return r.rows[0].id;
+}
+export async function recordCustomerReturnLine(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;customerReturnId:string;salesShipmentLineId:string;lineNo:number;returnedQuantity:string|number;destinationState?:'ON_HAND'|'QUARANTINED';lotId?:string|null;serialIds?:string[]|null;note?:string|null;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."record_customer_return_line"($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::public."MovementState",$11::uuid,$12::uuid[],$13) AS id`,
+    [input.orgId,input.actorId,input.operation ?? 'record_customer_return_line',input.key,input.hash,input.customerReturnId,input.salesShipmentLineId,input.lineNo,String(input.returnedQuantity),input.destinationState ?? 'ON_HAND',input.lotId ?? null,input.serialIds ?? null,input.note ?? null]);
+  if(!r.rows[0]?.id) throw new Error('record_customer_return_line returned no id'); return r.rows[0].id;
+}
+export async function submitCustomerReturn(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;customerReturnId:string;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."submit_customer_return"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'submit_customer_return',input.key,input.hash,input.customerReturnId]);
+  if(!r.rows[0]?.id) throw new Error('submit_customer_return returned no id'); return r.rows[0].id;
+}
+export async function postCustomerReturn(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;customerReturnId:string;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."post_customer_return"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'post_customer_return',input.key,input.hash,input.customerReturnId]);
+  if(!r.rows[0]?.id) throw new Error('post_customer_return returned no id'); return r.rows[0].id;
+}
+export async function reverseCustomerReturn(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;customerReturnId:string;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."reverse_customer_return"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'reverse_customer_return',input.key,input.hash,input.customerReturnId]);
+  if(!r.rows[0]?.id) throw new Error('reverse_customer_return returned no id'); return r.rows[0].id;
+}
+export async function createSupplierReturn(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;purchaseOrderId:string;returnNumber:string;note?:string|null;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."create_supplier_return"($1,$2,$3,$4,$5,$6,$7,$8) AS id`,
+    [input.orgId,input.actorId,input.operation ?? 'create_supplier_return',input.key,input.hash,input.purchaseOrderId,input.returnNumber,input.note ?? null]);
+  if(!r.rows[0]?.id) throw new Error('create_supplier_return returned no id'); return r.rows[0].id;
+}
+export async function recordSupplierReturnLine(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;supplierReturnId:string;purchaseOrderLineId:string;goodsReceiptLineId?:string|null;lineNo:number;returnedQuantity:string|number;sourceState?:'ON_HAND'|'QUARANTINED';lotId?:string|null;serialIds?:string[]|null;note?:string|null;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."record_supplier_return_line"($1,$2,$3,$4,$5,$6,$7,$8::uuid,$9::int,$10::numeric,$11::public."MovementState",$12::uuid,$13::uuid[],$14) AS id`,
+    [input.orgId,input.actorId,input.operation ?? 'record_supplier_return_line',input.key,input.hash,input.supplierReturnId,input.purchaseOrderLineId,input.goodsReceiptLineId ?? null,input.lineNo,String(input.returnedQuantity),input.sourceState ?? 'ON_HAND',input.lotId ?? null,input.serialIds ?? null,input.note ?? null]);
+  if(!r.rows[0]?.id) throw new Error('record_supplier_return_line returned no id'); return r.rows[0].id;
+}
+export async function submitSupplierReturn(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;supplierReturnId:string;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."submit_supplier_return"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'submit_supplier_return',input.key,input.hash,input.supplierReturnId]);
+  if(!r.rows[0]?.id) throw new Error('submit_supplier_return returned no id'); return r.rows[0].id;
+}
+export async function postSupplierReturn(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;supplierReturnId:string;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."post_supplier_return"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'post_supplier_return',input.key,input.hash,input.supplierReturnId]);
+  if(!r.rows[0]?.id) throw new Error('post_supplier_return returned no id'); return r.rows[0].id;
+}
+export async function reverseSupplierReturn(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;supplierReturnId:string;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."reverse_supplier_return"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'reverse_supplier_return',input.key,input.hash,input.supplierReturnId]);
+  if(!r.rows[0]?.id) throw new Error('reverse_supplier_return returned no id'); return r.rows[0].id;
+}

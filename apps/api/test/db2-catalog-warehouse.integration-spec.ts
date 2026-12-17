@@ -82,7 +82,7 @@ describe('DB-2 catalog and warehouse schema and integrity (integration)', () => 
       expect(catalog).toContain(code);
     }
     // DB-3b adds inventory.adjust / inventory.approve_adjustment / inventory.count; DB-4 adds purchasing.*; DB-5a adds sales.*
-    expect(catalog).toHaveLength(33);
+    expect(catalog).toHaveLength(36);
 
     const org = await createOrganization(runtime);
     const adminRole = await prisma.role.create({

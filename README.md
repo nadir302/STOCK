@@ -2,7 +2,7 @@
 
 Enterprise inventory, manufacturing, and supply chain management platform.
 
-**Current milestone: DB-5a - Sales outbound (Customer master, Sales orders, line reservations, Sales shipments). DB-4 purchasing/inbound, DB-3b adjustments/counts and DB-3a inventory ledger retained.**
+**Current milestone: DB-5b - Returns (customer/supplier returns, net guards, PO-line returnedQuantity projection, return posting/reversal). DB-5a sales outbound, DB-4 purchasing/inbound, DB-3b adjustments/counts and DB-3a inventory ledger retained.**
 
 DB-0 established the workspace, local PostgreSQL, Prisma migration harness, and database-backed health check. DB-1 adds the tenant and access foundation: organizations, settings, sites, departments, users, roles, a global permission catalog, platform administrators, an append-only audit log with a flat-allow-list `AuditService`, a non-owner runtime database role, and the `AccessService` authentication/effective-permissions policy. DB-2 adds the catalog and warehouse foundation: tenant-owned units of measure, hierarchical product categories, products (`productType`, independent lot/serial tracking flags, stock-level hints, specifications) with SKU immutability and stock-evidence identity locking, warehouses/sites with auto-created `DEFAULT` zones, typed storage locations with same-zone parent hierarchies, and lot/serial registries with per-product uniqueness. DB-3a adds the inventory ledger core (balances/movements/reservations/idempotency, reviewed SECURITY DEFINER posting functions, runtime-execute-only public mutation/query surface, reconciliation views/helpers, and DEF-14..18/serial/A4 rules). DB-3b adds adjustments, inventory counts, and transfer discrepancy resolution (reviewed SECURITY DEFINER functions, SoD, D25/count-variance invariants, runtime SELECT-only on new tables, no runtime DML, no DB-4, no HTTP inventory/auth endpoints yet).
 
@@ -29,7 +29,7 @@ TypeScript 7.0.2 was tested and rejected: Nest CLI 12 and ts-jest cannot use its
 ```text
 apps/
   api/                  NestJS API, Prisma schema, migrations, scripts and tests
-    prisma/               Schema and reviewed migrations (DB-0 baseline, DB-1 access, DB-2 catalog/warehouse, DB-3a inventory ledger core, DB-3b adjustments/counts, DB-4 purchasing, DB-5a sales outbound)
+    prisma/               Schema and reviewed migrations (DB-0 baseline, DB-1 access, DB-2 catalog/warehouse, DB-3a inventory ledger core, DB-3b adjustments/counts, DB-4 purchasing, DB-5a sales outbound, DB-5b returns)
     scripts/              Runtime role bootstrap and isolated test DB preparation
     src/access/           Password hashing and AccessService policy
     src/audit/            AuditService append helper and flat metadata allow-list
@@ -174,6 +174,16 @@ If the database query fails, the endpoint returns `503` with `status: "error"` a
 - New permissions: `sales.read`, `sales.manage_customer`, `sales.create_order`, `sales.approve_order`, `sales.ship`, `sales.cancel_order` (seeded to `ORG_ADMIN` only).
 - Final DB-5a verification: `pnpm verify` passed - Prisma validate, typecheck, 12 unit tests, 154 integration tests across 20 suites on a freshly recreated test database (7 migrations applied as owner, tests as `stockflow_runtime`), and build. See [DB-5 design proposal](docs/database/db-5-design-proposal.md), [test report](docs/testing/db-5a-test-report.md), and [traceability matrix](docs/testing/db-5a-traceability-matrix.md).
 
+## DB-5b returns
+
+- New tenant-owned documents: `CustomerReturn`/`CustomerReturnLine`/`CustomerReturnLineSerial`, `SupplierReturn`/`SupplierReturnLine`/`SupplierReturnLineSerial` (`DRAFT`/`POSTED`/`REVERSED`), plus `PurchaseOrderLine.returnedQuantity` projection.
+- All return mutations go through reviewed `SECURITY DEFINER` functions with pinned `search_path`; runtime has `SELECT` only on the 6 new tables and `EXECUTE` only on the 10 public return functions. No HTTP returns endpoints yet.
+- Customer returns reference a POSTED `SalesShipmentLine` of the same org/SO, post `CUSTOMER_RETURN` movements to the SO line source warehouse/location (destination `ON_HAND` or `QUARANTINED`), enforce `return_exceeds_shipped` over POSTED returns, and move shipped serials to `RETURNED`. Net guard is computed dynamically (no shipment-line projection column).
+- Supplier returns reference a `PurchaseOrderLine` (and optionally a POSTED `GoodsReceiptLine` for traceability), post `SUPPLIER_RETURN` movements from ON_HAND/QUARANTINED stock, enforce `return_exceeds_received` using `PurchaseOrderLine.returnedQuantity`, maintain that projection in the wrapper, leave PO status unchanged, and move serials to `RETURNED_TO_SUPPLIER` (D21: projection lives on PO line only).
+- Reversals (`reverse_customer_return`, `reverse_supplier_return`) are atomic via the DB-3 reversal path, restore balances/serials and (supplier) decrement `returnedQuantity` with `GREATEST(0, ...)`; no reversal-of-reversal; only POSTED->REVERSED. Posted/reversed documents are immutable (`return_immutable`). Lock ordering: `so` (10) for customer returns, `po` (9) for supplier returns, before DB-3 balance locks.
+- New permissions (ORG_ADMIN only): `returns.read`, `returns.manage_customer_return`, `returns.manage_supplier_return`. Audit actions: 8 `returns.*` actions + 4 allow-listed keys. `submit_*_return` is audit-only (DEF-24 pattern).
+- Final DB-5b verification: `pnpm verify` passed - Prisma validate, typecheck, 12 unit tests, 170 integration tests across 21 suites on a freshly recreated test database (8 migrations applied as owner, tests as `stockflow_runtime`), and build. See [DB-5b test report](docs/testing/db-5b-test-report.md) and [traceability matrix](docs/testing/db-5b-traceability-matrix.md).
+
 ## ESM and Jest notes
 
 NestJS 12 is ESM-only. The API therefore uses `"type": "module"`, `NodeNext` module resolution, and `.js` extensions in relative imports. Jest runs through `--experimental-vm-modules`; Node prints an `ExperimentalWarning` during tests, which is expected. `jest` is not a global under ESM; import it from `@jest/globals` if a test needs it.
@@ -198,13 +208,15 @@ Prisma 8 is currently published as a release candidate. Do not accept its update
 - [DB-3 design proposal](docs/database/db-3-design-proposal.md)
 - [DB-3a test report](docs/testing/db-3a-test-report.md)
 - [DB-3a traceability matrix](docs/testing/db-3a-traceability-matrix.md)
+- [DB-5b test report](docs/testing/db-5b-test-report.md)
+- [DB-5b traceability matrix](docs/testing/db-5b-traceability-matrix.md)
 - [Deferred test backlog](docs/backlog-deferred-tests.md)
 - [Deployment notes](docs/deployment-notes.md)
 - [Investigation - pg adapter DeprecationWarning](docs/investigations/pg-adapter-deprecation-warning.md)
 
 ## Current limitations
 
-- DB-3a inventory ledger core is DB-only (no HTTP inventory controllers/guards). DB-3b is not started: adjustments, inventory counts, transfer discrepancy resolution (`TRANSFER_RETURN` / `TRANSFER_WRITE_OFF`), and related workflows remain unimplemented. Transfer residue is visible in `stock_in_transit` / reconciliation but is **unresolvable until DB-3b**. `expire_stock_reservations` same-key retry returns the stored count and does not rescan (by design; sweep schedulers must use a fresh idempotency key per run).
+- DB-3a/DB-3b/DB-4/DB-5a/DB-5b are DB-only (no HTTP controllers/guards for inventory, purchasing, sales, or returns). `expire_stock_reservations` same-key retry returns the stored count and does not rescan (by design; sweep schedulers must use a fresh idempotency key per run).
 - No HTTP authentication controller, JWT/session/token issuance, cookie handling, or authorization guard. `AccessService` is an injectable policy service only.
 - No HTTP authentication controller, JWT/session/token issuance, cookie handling, or authorization guard. `AccessService` is an injectable policy service only.
 - No platform-admin authentication/API flow yet; platform-admin behavior is covered at the database/service separation level.

@@ -120,5 +120,22 @@ pnpm db:generate-migration <snake_case_name>
 - D6/D16: `post_sales_shipment`/`reverse_sales_shipment` use `operation='post_sales_shipment'/'reverse_sales_shipment'` + stable `legNo` for directly posted lines; namespace barrier vs `post_movement`/`reverse_movement`.
 - D8/D22: over-shipment guard `so_over_shipment` (tolerance default 0 per line); shipment source `ON_HAND` only (QUARANTINED rejected; QUARANTINE_RELEASE first).
 - D18: `SalesShipment`/line immutable once POSTED/REVERSED (`shipment_immutable`); only POSTED->REVERSED inside `reverse_sales_shipment`.
-- D19/D20/D21/D22 notes for DB-5b: see the design proposal revision 1.2; DB-5b (returns) is not implemented.
+- D19/D20/D21/D22 notes for DB-5b: see the design proposal revision 1.2 and the DB-5b section below.
 - Reconciliation: `reconcile_stock_balances(NULL)` must return zero drift after migration.
+
+
+## DB-5b returns (additive)
+
+- Migration: `20261217120638_db5b_returns` (additive). Fresh-chain proof on `stockflow_test` before dev; dev migration via `pnpm db:migrate` (owner), never `prisma migrate dev`.
+- New tables (runtime SELECT only, no runtime DML): `CustomerReturn`, `CustomerReturnLine`, `CustomerReturnLineSerial`, `SupplierReturn`, `SupplierReturnLine`, `SupplierReturnLineSerial`.
+- Schema additions: 2 enums (`CustomerReturnStatus`, `SupplierReturnStatus`), `PurchaseOrderLine.returnedQuantity DECIMAL(18,6) NOT NULL DEFAULT 0` (+ non-negative CHECK), shape/quantity/state CHECKs, partial unique indexes `CustomerReturnLine_movementId_uq` and `SupplierReturnLine_movementId_uq`.
+- New public definer surface (PUBLIC revoked, EXECUTE to `stockflow_runtime` only): `create/record_line/submit/post/reverse_customer_return`, `create/record_line/submit/post/reverse_supplier_return`. Internal guards (`returns_guard_customer_return(_line)`, `returns_guard_supplier_return(_line)`) have no runtime EXECUTE.
+- D15: 3 permissions seeded (`returns.read`, `returns.manage_customer_return`, `returns.manage_supplier_return`), inserted into existing `ORG_ADMIN` roles and auto-granted to future `ORG_ADMIN` roles (catalog 33 -> 36).
+- D14: customer return posting/reversal takes `so` lock class ordinal 10 then DB-3 class-4 balance locks; supplier return posting/reversal takes `po` lock class ordinal 9 then balance locks.
+- D11/D21: `post_supplier_return` maintains `PurchaseOrderLine.returnedQuantity` and leaves PO status unchanged; `reverse_supplier_return` clamps with `GREATEST(0, ...)`. DB-4 `reverse_goods_receipt` can leave `returnedQuantity > receivedQuantity`; further returns are blocked until reconciled.
+- D9: customer return net guard is computed dynamically from POSTED `CustomerReturnLine` rows on the referenced shipment line (`return_exceeds_shipped`); no shipment-line/SO-line returned projection column.
+- D12/D18: return headers/lines immutable once POSTED/REVERSED (`return_immutable`); only POSTED->REVERSED inside reverse functions; terminal after REVERSED (no reversal-of-reversal).
+- D16: 10 return operations added to `IdempotencyRecord_operation_check`; replay/mismatch/namespace barrier unchanged.
+- D18: 8 audit actions (`returns.{customer,supplier}_return.{created,submitted,posted,reversed}`) + 4 allow-listed metadata keys (`customerReturnId`, `customerReturnLineId`, `supplierReturnId`, `supplierReturnLineId`); DB/TS parity required.
+- D5/DEF-24 pattern: `submit_*_return` is audit-only (no status transition); return statuses `{DRAFT,POSTED,REVERSED}`.
+- Verification: fresh `stockflow_test` chain 8 migrations, 21 integration suites / 170 tests green, `pnpm verify` green, `reconcile_stock_balances(NULL)` zero drift.
