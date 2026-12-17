@@ -680,3 +680,117 @@ export async function reverseSupplierReturn(db: DbClient, input: {orgId:string;a
   const r = await db.query<{id:string}>(`SELECT public."reverse_supplier_return"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'reverse_supplier_return',input.key,input.hash,input.supplierReturnId]);
   if(!r.rows[0]?.id) throw new Error('reverse_supplier_return returned no id'); return r.rows[0].id;
 }
+export const DB6_PERMISSIONS = [
+  ...DB5B_PERMISSIONS,
+  'manufacturing.read',
+  'manufacturing.manage_bom',
+  'manufacturing.manage_production',
+] as const;
+
+export async function createBillOfMaterial(db: DbClient, input: {
+  orgId: string; actorId: string; key: string; hash: string;
+  bomNumber: string; productId: string; outputQuantity: string | number; note?: string | null; operation?: string;
+}): Promise<string> {
+  const r = await db.query<{ id: string }>(
+    `SELECT public."create_bill_of_material"($1,$2,$3,$4,$5,$6,$7,$8,$9) AS id`,
+    [input.orgId, input.actorId, input.operation ?? 'create_bill_of_material', input.key, input.hash,
+      input.bomNumber, input.productId, String(input.outputQuantity), input.note ?? null],
+  );
+  if (!r.rows[0]?.id) throw new Error('create_bill_of_material returned no id');
+  return r.rows[0].id;
+}
+
+export async function addBillOfMaterialLine(db: DbClient, input: {
+  orgId: string; actorId: string; key: string; hash: string;
+  bomId: string; lineNo: number; componentProductId: string; quantity: string | number; operation?: string;
+}): Promise<string> {
+  const r = await db.query<{ id: string }>(
+    `SELECT public."add_bill_of_material_line"($1,$2,$3,$4,$5,$6,$7,$8,$9) AS id`,
+    [input.orgId, input.actorId, input.operation ?? 'add_bill_of_material_line', input.key, input.hash,
+      input.bomId, input.lineNo, input.componentProductId, String(input.quantity)],
+  );
+  if (!r.rows[0]?.id) throw new Error('add_bill_of_material_line returned no id');
+  return r.rows[0].id;
+}
+
+export async function activateBillOfMaterial(db: DbClient, input: {
+  orgId: string; actorId: string; key: string; hash: string; bomId: string; operation?: string;
+}): Promise<string> {
+  const r = await db.query<{ id: string }>(
+    `SELECT public."activate_bill_of_material"($1,$2,$3,$4,$5,$6) AS id`,
+    [input.orgId, input.actorId, input.operation ?? 'activate_bill_of_material', input.key, input.hash, input.bomId],
+  );
+  if (!r.rows[0]?.id) throw new Error('activate_bill_of_material returned no id');
+  return r.rows[0].id;
+}
+
+export async function archiveBillOfMaterial(db: DbClient, input: {
+  orgId: string; actorId: string; key: string; hash: string; bomId: string; operation?: string;
+}): Promise<string> {
+  const r = await db.query<{ id: string }>(
+    `SELECT public."archive_bill_of_material"($1,$2,$3,$4,$5,$6) AS id`,
+    [input.orgId, input.actorId, input.operation ?? 'archive_bill_of_material', input.key, input.hash, input.bomId],
+  );
+  if (!r.rows[0]?.id) throw new Error('archive_bill_of_material returned no id');
+  return r.rows[0].id;
+}
+
+export async function createProductionOrder(db: DbClient, input: {
+  orgId: string; actorId: string; key: string; hash: string;
+  orderNumber: string; bomId: string;
+  destinationWarehouseId: string; destinationLocationId: string;
+  outputLotId?: string | null; destinationState?: 'ON_HAND' | 'QUARANTINED';
+  note?: string | null; operation?: string;
+}): Promise<string> {
+  const r = await db.query<{ id: string }>(
+    `SELECT public."create_production_order"(
+       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::public."MovementState",$12
+     ) AS id`,
+    [input.orgId, input.actorId, input.operation ?? 'create_production_order', input.key, input.hash,
+      input.orderNumber, input.bomId, input.destinationWarehouseId, input.destinationLocationId,
+      input.outputLotId ?? null, input.destinationState ?? 'ON_HAND', input.note ?? null],
+  );
+  if (!r.rows[0]?.id) throw new Error('create_production_order returned no id');
+  return r.rows[0].id;
+}
+
+export async function recordProductionComponent(db: DbClient, input: {
+  orgId: string; actorId: string; key: string; hash: string;
+  orderId: string; lineNo: number; componentProductId: string;
+  quantity: string | number;
+  sourceWarehouseId: string; sourceLocationId: string;
+  lotId?: string | null; serialIds?: string[] | null; operation?: string;
+}): Promise<string> {
+  const r = await db.query<{ id: string }>(
+    `SELECT public."record_production_component"(
+       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::uuid[]
+     ) AS id`,
+    [input.orgId, input.actorId, input.operation ?? 'record_production_component', input.key, input.hash,
+      input.orderId, input.lineNo, input.componentProductId, String(input.quantity),
+      input.sourceWarehouseId, input.sourceLocationId, input.lotId ?? null, input.serialIds ?? null],
+  );
+  if (!r.rows[0]?.id) throw new Error('record_production_component returned no id');
+  return r.rows[0].id;
+}
+
+export async function postProductionOrder(db: DbClient, input: {
+  orgId: string; actorId: string; key: string; hash: string; orderId: string; operation?: string;
+}): Promise<string> {
+  const r = await db.query<{ id: string }>(
+    `SELECT public."post_production_order"($1,$2,$3,$4,$5,$6) AS id`,
+    [input.orgId, input.actorId, input.operation ?? 'post_production_order', input.key, input.hash, input.orderId],
+  );
+  if (!r.rows[0]?.id) throw new Error('post_production_order returned no id');
+  return r.rows[0].id;
+}
+
+export async function reverseProductionOrder(db: DbClient, input: {
+  orgId: string; actorId: string; key: string; hash: string; orderId: string; operation?: string;
+}): Promise<string> {
+  const r = await db.query<{ id: string }>(
+    `SELECT public."reverse_production_order"($1,$2,$3,$4,$5,$6) AS id`,
+    [input.orgId, input.actorId, input.operation ?? 'reverse_production_order', input.key, input.hash, input.orderId],
+  );
+  if (!r.rows[0]?.id) throw new Error('reverse_production_order returned no id');
+  return r.rows[0].id;
+}

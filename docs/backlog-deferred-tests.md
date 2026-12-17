@@ -102,3 +102,17 @@ Items below are DB-1/DB-2 acceptance or hardening tests that are intentionally *
 - **Decision context:** `post_supplier_return` increments `PurchaseOrderLine.returnedQuantity`; `reverse_supplier_return` decrements with `GREATEST(0, ...)`. DB-4 `reverse_goods_receipt` decrements `receivedQuantity` and recomputes PO status but does not adjust `returnedQuantity` (DB-4 migration unchanged). A receipt reversal can therefore leave `returnedQuantity > receivedQuantity`, blocking further supplier returns (`return_exceeds_received`) and reopening PO status (e.g. APPROVED) until returns are reversed or more stock is received. Interaction is covered by an integration test.
 - **Deferred follow-up:** If receipt-reversal/return coupling needs automatic reconciliation or a stricter invariant (`returnedQuantity <= receivedQuantity` at all times), add a reviewed DB-4/DB-5b migration and design item; keep the current clamp until then.
 - **Impact:** No stock-ledger drift (reconciliation zero); only the PO-line return projection may temporarily exceed received quantity.
+
+## DEF-30 - Production order has no cancel/submit/approve workflow (DB-6)
+
+- **Source:** DB-6 (Manufacturing) implementation, 2026-12-17.
+- **Decision context:** DB-6 supports DRAFT/POSTED/REVERSED production orders only. There is no submit/approve/cancel operation and no DB-side "cancelled" status; DRAFT deletion is owner-side only and guarded (posted/reversed immutable).
+- **Deferred follow-up:** If manufacturing needs approval or cancellation, add explicit reviewed status/operation migration (no silent state change) with audit/idempotency/guard coverage.
+- **Impact:** No DB-3 invariant impact; posting/reversal boundaries unchanged.
+
+## DEF-31 - BOM quantity scaling / multi-level explosion / by-products not modeled (DB-6)
+
+- **Source:** DB-6 implementation, 2026-12-17.
+- **Decision context:** Production orders snapshot one BOM level with fixed output quantity (`order.outputQuantity = BOM.outputQuantity`) and exact component quantities. No scaling, no multi-level explosion, no co/by-products, no scrap/yield variance ledger.
+- **Deferred follow-up:** Add a reviewed manufacturing planning/execution slice (scaling rules, rounding, yield/scrap, multi-level work orders) before exposing manufacturing API workflows that depend on them.
+- **Impact:** Current scope is safe for single-level make-to-stock/make-to-order posting through DB-3; no hidden quantity math.

@@ -139,3 +139,14 @@ pnpm db:generate-migration <snake_case_name>
 - D18: 8 audit actions (`returns.{customer,supplier}_return.{created,submitted,posted,reversed}`) + 4 allow-listed metadata keys (`customerReturnId`, `customerReturnLineId`, `supplierReturnId`, `supplierReturnLineId`); DB/TS parity required.
 - D5/DEF-24 pattern: `submit_*_return` is audit-only (no status transition); return statuses `{DRAFT,POSTED,REVERSED}`.
 - Verification: fresh `stockflow_test` chain 8 migrations, 21 integration suites / 170 tests green, `pnpm verify` green, `reconcile_stock_balances(NULL)` zero drift.
+
+## DB-6 manufacturing (additive)
+
+- Migration: `20261217125139_db6_manufacturing` (additive). Fresh-chain proof on `stockflow_test` before dev; dev migration via `pnpm db:migrate` (owner), never `prisma migrate dev`.
+- New tables (runtime SELECT only, no runtime DML): `BillOfMaterial`, `BillOfMaterialLine`, `ProductionOrder`, `ProductionOrderComponent`, `ProductionOrderComponentSerial`, `ProductionOrderOutputSerial`.
+- New public definer surface (PUBLIC revoked, EXECUTE to `stockflow_runtime` only): `create/add_line/activate/archive_bill_of_material`, `create_production_order`, `record_production_component`, `post_production_order`, `reverse_production_order`. Internal `manufacturing_lock_mo` and all manufacturing guard triggers have no runtime EXECUTE.
+- Posting boundary preserved: `post_production_order` creates output lot/serial rows as needed inside the transaction, then calls DB-3 `post_production`; reversal acquires class-4 balance locks and calls DB-3 `inventory_reverse_movement_core` (output leg first, then components). No direct stock-balance/movement DML outside DB-3-owned paths.
+- Dual permission: posting/reversal require both `manufacturing.manage_production` and `inventory.create_movement` (DB-3 boundary).
+- Locking: `mo` advisory lock (`manufacturing_lock_mo`) before posting/reversal; DB-3 internal lock classes remain unchanged.
+- Audit/idempotency: additive manufacturing operations added to `IdempotencyRecord_operation_check`; DB `inventory_audit_allowed_keys()` and TS `AUDIT_METADATA_ALLOWED_KEYS` extended in lockstep (parity test).
+- Reconciliation: `reconcile_stock_balances(NULL)` must return zero drift after migration.
