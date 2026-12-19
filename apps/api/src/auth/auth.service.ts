@@ -1,8 +1,9 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { AccessService, InvalidCredentialsError } from '../access/access.service.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { RequestUser } from './auth.types.js';
 import { AuthTokenService } from './auth-token.service.js';
+import { AppError } from '../common/errors.js';
 
 @Injectable()
 export class AuthService {
@@ -28,7 +29,7 @@ export class AuthService {
       };
     } catch (error) {
       if (error instanceof InvalidCredentialsError) {
-        throw new UnauthorizedException('Invalid credentials');
+        throw new AppError('INVALID_CREDENTIALS');
       }
       throw error;
     }

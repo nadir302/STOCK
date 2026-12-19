@@ -5,6 +5,7 @@ packages:
 allowBuilds:
   '@parcel/watcher': false
   '@prisma/engines': true
+  '@scarf/scarf': set this to true or false
   prisma: true
 
 minimumReleaseAgeExclude:

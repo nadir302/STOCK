@@ -2,12 +2,12 @@ import {
   CanActivate,
   ExecutionContext,
   Injectable,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { AccessService } from '../access/access.service.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { AuthTokenService } from './auth-token.service.js';
 import type { RequestUser } from './auth.types.js';
+import { AppError } from '../common/errors.js';
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -25,15 +25,23 @@ export class AuthGuard implements CanActivate {
     const header = request.headers['authorization'];
     const raw = Array.isArray(header) ? header[0] : header;
     if (!raw?.startsWith('Bearer ')) {
-      throw new UnauthorizedException('Invalid token');
+      throw new AppError('UNAUTHORIZED');
     }
-    const payload = this.tokens.verify(raw.slice('Bearer '.length).trim());
+    const token = raw.slice('Bearer '.length).trim();
+    if (!token) throw new AppError('UNAUTHORIZED');
+
+    let payload;
+    try {
+      payload = this.tokens.verify(token);
+    } catch {
+      throw new AppError('INVALID_TOKEN');
+    }
 
     const revokedRows = await this.prisma.$queryRaw<Array<{ revoked: boolean }>>`
       SELECT api."is_session_revoked"(${payload.jti}::uuid) AS revoked
     `;
     if (revokedRows[0]?.revoked === true) {
-      throw new UnauthorizedException('Invalid token');
+      throw new AppError('INVALID_TOKEN');
     }
 
     const user = await this.prisma.appUser.findUnique({
@@ -53,7 +61,7 @@ export class AuthGuard implements CanActivate {
       user.status !== 'ACTIVE' ||
       user.organization.status !== 'ACTIVE'
     ) {
-      throw new UnauthorizedException('Invalid token');
+      throw new AppError('INVALID_TOKEN');
     }
     const permissions = await this.access.getEffectivePermissions(user.organizationId, user.id);
     request.user = {

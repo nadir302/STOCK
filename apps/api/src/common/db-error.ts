@@ -1,0 +1,86 @@
+import { HttpException } from '@nestjs/common';
+import { AppError } from './errors.js';
+
+type PgCause = {
+  originalCode?: string;
+  code?: string;
+  originalMessage?: string;
+  message?: string;
+  detail?: string;
+  constraint?: string;
+};
+
+type DbError = {
+  code?: string;
+  message?: string;
+  constraint?: string;
+  detail?: string;
+  meta?: {
+    code?: string;
+    driverAdapterError?: { cause?: PgCause };
+  };
+};
+
+const CONSTRAINT_MAP: Record<string, { code: any; message?: string }> = {
+  idempotency_payload_mismatch: { code: 'IDEMPOTENCY_PAYLOAD_MISMATCH' },
+  idempotency_actor_mismatch: { code: 'IDEMPOTENCY_ACTOR_MISMATCH' },
+  idempotency_record_inconsistent: { code: 'CONFLICT', message: 'Idempotency record state conflict' },
+  session_revocation_params_required: { code: 'BAD_REQUEST' },
+  session_revocation_expiry_past: { code: 'BAD_REQUEST' },
+  session_revocation_expiry_too_far: { code: 'BAD_REQUEST' },
+  session_revocation_user_org_mismatch: { code: 'FORBIDDEN' },
+};
+
+export function mapDbErrorToAppError(error: unknown): AppError | null {
+  if (error instanceof AppError) return error;
+  if (error instanceof HttpException) return null; // let filter handle Nest exceptions
+  const e = (error ?? {}) as DbError;
+  const cause = e.meta?.driverAdapterError?.cause ?? {};
+  const pgCode =
+    cause.originalCode ??
+    cause.code ??
+    (typeof e.code === 'string' && !e.code.startsWith('P') ? e.code : undefined) ??
+    e.meta?.code;
+  const message = cause.originalMessage ?? cause.message ?? e.message ?? '';
+  const constraint = cause.constraint ?? e.constraint ?? '';
+
+  if (constraint && CONSTRAINT_MAP[constraint]) {
+    const m = CONSTRAINT_MAP[constraint];
+    return new AppError(m.code, m.message ? { message: m.message } : undefined);
+  }
+
+  // Deterministic idempotency conflicts raised by our own DB functions (constraint name may not be surfaced by adapter).
+  if (pgCode === '23514' && /idempotency key .*different payload/i.test(message)) {
+    return new AppError('IDEMPOTENCY_PAYLOAD_MISMATCH');
+  }
+  if (pgCode === '23514' && /idempotency key .*different actor/i.test(message)) {
+    return new AppError('IDEMPOTENCY_ACTOR_MISMATCH');
+  }
+
+  // Explicit SQLSTATE handling (no broad message matching)
+  if (pgCode === '42501') return new AppError('FORBIDDEN');
+  if (pgCode === '23505') return new AppError('CONFLICT');
+  if (pgCode === '40001' || pgCode === '40P01' || pgCode === '55P03') return new AppError('CONFLICT');
+  if (pgCode === '55000') return new AppError('CONFLICT');
+  if (pgCode === '23503' || pgCode === '23514' || pgCode === '22P02' || pgCode === '22001' || pgCode === '22003' || pgCode === '22007' || pgCode === '22008' || pgCode === '22P03' || pgCode === 'P0001') {
+    return new AppError('BAD_REQUEST');
+  }
+
+  // Prisma codes: do NOT blindly map P2025 to 404 (context-dependent). Our services do explicit checks.
+  if (typeof e.code === 'string' && e.code.startsWith('P')) {
+    if (e.code === 'P2002') return new AppError('CONFLICT');
+    if (e.code === 'P2003' || e.code === 'P2000' || e.code === 'P2020') return new AppError('BAD_REQUEST');
+    if (e.code === 'P2025') return new AppError('BAD_REQUEST'); // ambiguous; avoid existence leak
+    if (e.code === 'P2024') return new AppError('SERVICE_UNAVAILABLE');
+  }
+
+  // Fallback: hide internals, do not guess "not found" from message text.
+  return new AppError('INTERNAL_ERROR');
+}
+
+export function mapDbError(error: unknown): never {
+  const mapped = mapDbErrorToAppError(error);
+  if (mapped) throw mapped;
+  if (error instanceof HttpException) throw error;
+  throw new AppError('INTERNAL_ERROR');
+}

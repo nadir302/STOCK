@@ -8,11 +8,14 @@ const DEFAULT_AUTH_TOKEN_ISSUER = 'stockflow-auth';
 const DEFAULT_LOGIN_THROTTLE_WINDOW_SECONDS = 60;
 const DEFAULT_LOGIN_THROTTLE_LIMIT = 10;
 export const DEFAULT_AUTH_REVOCATION_CLEANUP_INTERVAL_SECONDS = 900;
+const DEFAULT_BODY_LIMIT = '1mb';
+const DEFAULT_DB_RUNTIME_ROLE = 'stockflow_runtime';
 
 export interface AppConfig {
   databaseUrl: string;
   port: number;
-  corsOrigin: string;
+  corsOrigin: string; // backward-compat single origin; first of corsOrigins
+  corsOrigins: string[];
   authTokenSecret: string;
   authTokenTtlSeconds: number;
   authTokenAudience: string;
@@ -21,6 +24,8 @@ export interface AppConfig {
   loginThrottleLimit: number;
   trustProxy: boolean;
   authRevocationCleanupIntervalSeconds: number;
+  bodyLimit: string;
+  dbRuntimeRole: string;
 }
 
 function parsePositiveInt(name: string, raw: string, min: number): number {
@@ -32,6 +37,29 @@ function parsePositiveInt(name: string, raw: string, min: number): number {
     throw new Error(`${name} must be an integer >= ${min}`);
   }
   return value;
+}
+
+function parseCorsOrigins(env: NodeJS.ProcessEnv): string[] {
+  const raw = (env.CORS_ORIGINS ?? env.CORS_ORIGIN ?? '').trim() || DEFAULT_CORS_ORIGIN;
+  const origins = raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (origins.length === 0) throw new Error('CORS_ORIGIN(S) must contain at least one origin');
+  for (const origin of origins) {
+    // allow "*" only as explicit single value (not recommended) but keep deterministic
+    if (origin === '*') continue;
+    let url: URL;
+    try {
+      url = new URL(origin);
+    } catch {
+      throw new Error(`CORS origin is invalid: ${origin}`);
+    }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      throw new Error(`CORS origin must use http/https: ${origin}`);
+    }
+  }
+  return Array.from(new Set(origins));
 }
 
 export function loadAppConfig(
@@ -97,7 +125,7 @@ export function loadAppConfig(
     env.AUTH_LOGIN_THROTTLE_LIMIT?.trim() || String(DEFAULT_LOGIN_THROTTLE_LIMIT),
     1,
   );
-  const trustProxyRaw = (env.AUTH_TRUST_PROXY?.trim() || 'false').toLowerCase();
+  const trustProxyRaw = ((env.TRUST_PROXY ?? env.AUTH_TRUST_PROXY)?.trim() || 'false').toLowerCase();
   if (!['true', 'false', '1', '0'].includes(trustProxyRaw)) {
     throw new Error('AUTH_TRUST_PROXY must be true or false');
   }
@@ -109,10 +137,17 @@ export function loadAppConfig(
     1,
   );
 
+  const corsOrigins = parseCorsOrigins(env);
+  const bodyLimit = env.BODY_LIMIT?.trim() || DEFAULT_BODY_LIMIT;
+  if (!/^\d+(kb|mb|b)?$/i.test(bodyLimit)) throw new Error('BODY_LIMIT is invalid');
+  const dbRuntimeRole = env.DB_RUNTIME_ROLE?.trim() || DEFAULT_DB_RUNTIME_ROLE;
+  if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(dbRuntimeRole)) throw new Error('DB_RUNTIME_ROLE is invalid');
+
   return {
     databaseUrl,
     port,
-    corsOrigin: env.CORS_ORIGIN?.trim() || DEFAULT_CORS_ORIGIN,
+    corsOrigin: corsOrigins[0]!,
+    corsOrigins,
     authTokenSecret,
     authTokenTtlSeconds,
     authTokenAudience,
@@ -121,5 +156,7 @@ export function loadAppConfig(
     loginThrottleLimit,
     trustProxy,
     authRevocationCleanupIntervalSeconds,
+    bodyLimit,
+    dbRuntimeRole,
   };
 }
