@@ -1,4 +1,11 @@
-import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { Permissions } from '../auth/permissions.decorator.js';
 import { PermissionsGuard } from '../auth/permissions.guard.js';
@@ -7,6 +14,7 @@ import type { RequestUser } from '../auth/auth.types.js';
 import { requireUser } from '../common/request-user.js';
 import { InventoryService } from './inventory.service.js';
 import { IdempotencyKey } from '../common/idempotency.js';
+import { ListBalancesQuery, ListMovementsQuery, ListReservationsQuery } from './dto/list-queries.dto.js';
 
 @Controller('inventory')
 @UseGuards(AuthGuard, PermissionsGuard)
@@ -15,20 +23,32 @@ export class InventoryController {
 
   @Get('balances')
   @Permissions('inventory.read')
-  balances(@CurrentUser() user: RequestUser | undefined, @Query() query: any) {
-    return this.inventory.listBalances(requireUser(user), query ?? {});
+  async balances(
+    @CurrentUser() user: RequestUser | undefined,
+    @Query() query?: ListBalancesQuery,
+  ) {
+    const result = await this.inventory.listBalances(requireUser(user), query ?? {});
+    return result.items;
   }
 
   @Get('movements')
   @Permissions('inventory.read')
-  movements(@CurrentUser() user: RequestUser | undefined, @Query('limit') limit?: string) {
-    return this.inventory.listMovements(requireUser(user), limit as any);
+  async movements(
+    @CurrentUser() user: RequestUser | undefined,
+    @Query() query?: ListMovementsQuery,
+  ) {
+    const result = await this.inventory.listMovements(requireUser(user), query ?? {});
+    return result.items;
   }
 
   @Get('reservations')
   @Permissions('inventory.read')
-  reservations(@CurrentUser() user: RequestUser | undefined) {
-    return this.inventory.listReservations(requireUser(user));
+  async reservations(
+    @CurrentUser() user: RequestUser | undefined,
+    @Query() query?: ListReservationsQuery,
+  ) {
+    const result = await this.inventory.listReservations(requireUser(user), query ?? {});
+    return result.items;
   }
 
   @Post('movements/post')

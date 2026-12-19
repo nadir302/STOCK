@@ -4,36 +4,51 @@ import type { RequestUser } from '../auth/auth.types.js';
 import { mapDbError } from '../common/db-error.js';
 import { optionalInt, optionalString, optionalUuid, requiredDecimalString, requiredString, requiredUuid } from '../common/validate.js';
 import { hashPayload } from '../common/canonical-json.js';
+import { parseCursorPagination, applyCursorPagination } from '../common/pagination.js';
 
 @Injectable()
 export class InventoryService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async listBalances(user: RequestUser, query: any) {
+  async listBalances(user: RequestUser, query: { cursor?: string | null; limit?: number; productId?: string | null; warehouseId?: string | null; storageLocationId?: string | null }) {
+    const { cursor, limit } = parseCursorPagination(query);
     const where: any = { organizationId: user.organizationId };
-    const productId = optionalUuid(query?.productId, 'productId');
-    const warehouseId = optionalUuid(query?.warehouseId, 'warehouseId');
-    const storageLocationId = optionalUuid(query?.storageLocationId, 'storageLocationId');
-    if (productId) where.productId = productId;
-    if (warehouseId) where.warehouseId = warehouseId;
-    if (storageLocationId) where.storageLocationId = storageLocationId;
-    return this.prisma.stockBalance.findMany({ where, orderBy: [{ productId: 'asc' }], take: 1000 });
+    if (query.productId) where.productId = query.productId;
+    if (query.warehouseId) where.warehouseId = query.warehouseId;
+    if (query.storageLocationId) where.storageLocationId = query.storageLocationId;
+    const items = await this.prisma.stockBalance.findMany({
+      where,
+      orderBy: [{ productId: 'asc' }],
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: limit + 1,
+    });
+    return applyCursorPagination(items, limit, cursor, (item) => item.id);
   }
 
-  async listMovements(user: RequestUser, limit = 100) {
-    return this.prisma.stockMovement.findMany({
-      where: { organizationId: user.organizationId },
+  async listMovements(user: RequestUser, query: { cursor?: string | null; limit?: number; movementType?: string | null }) {
+    const { cursor, limit } = parseCursorPagination(query);
+    const where: any = { organizationId: user.organizationId };
+    if (query.movementType) where.movementType = query.movementType;
+    const items = await this.prisma.stockMovement.findMany({
+      where,
       orderBy: { occurredAt: 'desc' },
-      take: optionalInt(limit, 'limit', 100, 1, 500),
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: limit + 1,
     });
+    return applyCursorPagination(items, limit, cursor, (item) => item.id);
   }
 
-  async listReservations(user: RequestUser) {
-    return this.prisma.stockReservation.findMany({
-      where: { organizationId: user.organizationId },
+  async listReservations(user: RequestUser, query: { cursor?: string | null; limit?: number; productId?: string | null }) {
+    const { cursor, limit } = parseCursorPagination(query);
+    const where: any = { organizationId: user.organizationId };
+    if (query.productId) where.productId = query.productId;
+    const items = await this.prisma.stockReservation.findMany({
+      where,
       orderBy: { createdAt: 'desc' },
-      take: 200,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: limit + 1,
     });
+    return applyCursorPagination(items, limit, cursor, (item) => item.id);
   }
 
   async postMovement(user: RequestUser, body: any, idempotencyKey: string) {

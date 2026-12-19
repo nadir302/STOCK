@@ -4,16 +4,33 @@ import type { RequestUser } from '../auth/auth.types.js';
 import { mapDbError } from '../common/db-error.js';
 import { optionalInt, optionalString, optionalUuid, requiredDecimalString, requiredString, requiredUuid } from '../common/validate.js';
 import { hashPayload } from '../common/canonical-json.js';
+import { parseCursorPagination, applyCursorPagination } from '../common/pagination.js';
 
 @Injectable()
 export class ManufacturingService {
   constructor(private readonly prisma: PrismaService) {}
 
-  listBoms(user: RequestUser) {
-    return this.prisma.billOfMaterial.findMany({ where: { organizationId: user.organizationId }, include: { lines: true }, orderBy: { createdAt: 'desc' }, take: 200 });
+  async listBoms(user: RequestUser, query: { cursor?: string | null; limit?: number }) {
+    const { cursor, limit } = parseCursorPagination(query);
+    const items = await this.prisma.billOfMaterial.findMany({
+      where: { organizationId: user.organizationId },
+      include: { lines: true },
+      orderBy: { createdAt: 'desc' },
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: limit + 1,
+    });
+    return applyCursorPagination(items, limit, cursor, (item) => item.id);
   }
-  listOrders(user: RequestUser) {
-    return this.prisma.productionOrder.findMany({ where: { organizationId: user.organizationId }, include: { components: true, outputSerials: true }, orderBy: { createdAt: 'desc' }, take: 200 });
+  async listOrders(user: RequestUser, query: { cursor?: string | null; limit?: number }) {
+    const { cursor, limit } = parseCursorPagination(query);
+    const items = await this.prisma.productionOrder.findMany({
+      where: { organizationId: user.organizationId },
+      include: { components: true, outputSerials: true },
+      orderBy: { createdAt: 'desc' },
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: limit + 1,
+    });
+    return applyCursorPagination(items, limit, cursor, (item) => item.id);
   }
 
   async createBom(user: RequestUser, body: any, idempotencyKey: string) {

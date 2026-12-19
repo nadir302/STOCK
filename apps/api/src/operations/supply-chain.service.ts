@@ -4,6 +4,7 @@ import type { RequestUser } from '../auth/auth.types.js';
 import { mapDbError } from '../common/db-error.js';
 import { optionalInt, optionalString, optionalUuid, requiredDecimalString, requiredString, requiredUuid } from '../common/validate.js';
 import { hashPayload } from '../common/canonical-json.js';
+import { parseCursorPagination, applyCursorPagination } from '../common/pagination.js';
 
 
 @Injectable()
@@ -11,9 +12,38 @@ export class SupplyChainService {
   constructor(private readonly prisma: PrismaService) {}
 
   // Purchasing
-  listSuppliers(user: RequestUser) { return this.prisma.supplier.findMany({ where: { organizationId: user.organizationId }, orderBy: { code: 'asc' }, take: 500 }); }
-  listPurchaseOrders(user: RequestUser) { return this.prisma.purchaseOrder.findMany({ where: { organizationId: user.organizationId }, include: { lines: true }, orderBy: { createdAt: 'desc' }, take: 200 }); }
-  listGoodsReceipts(user: RequestUser) { return this.prisma.goodsReceipt.findMany({ where: { organizationId: user.organizationId }, include: { lines: true }, orderBy: { createdAt: 'desc' }, take: 200 }); }
+  async listSuppliers(user: RequestUser, query: { cursor?: string | null; limit?: number }) {
+    const { cursor, limit } = parseCursorPagination(query);
+    const items = await this.prisma.supplier.findMany({
+      where: { organizationId: user.organizationId },
+      orderBy: { id: 'asc' },
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: limit + 1,
+    });
+    return applyCursorPagination(items, limit, cursor, (item) => item.id);
+  }
+  async listPurchaseOrders(user: RequestUser, query: { cursor?: string | null; limit?: number }) {
+    const { cursor, limit } = parseCursorPagination(query);
+    const items = await this.prisma.purchaseOrder.findMany({
+      where: { organizationId: user.organizationId },
+      include: { lines: true },
+      orderBy: { id: 'desc' },
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: limit + 1,
+    });
+    return applyCursorPagination(items, limit, cursor, (item) => item.id);
+  }
+  async listGoodsReceipts(user: RequestUser, query: { cursor?: string | null; limit?: number }) {
+    const { cursor, limit } = parseCursorPagination(query);
+    const items = await this.prisma.goodsReceipt.findMany({
+      where: { organizationId: user.organizationId },
+      include: { lines: true },
+      orderBy: { id: 'desc' },
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: limit + 1,
+    });
+    return applyCursorPagination(items, limit, cursor, (item) => item.id);
+  }
   async createSupplier(user: RequestUser, body: any, idempotencyKey: string) {
     const payload = { code: requiredString(body?.code, 'code', 100), name: requiredString(body?.name, 'name', 200), contactName: optionalString(body?.contactName, 'contactName', 200) ?? null, contactEmail: optionalString(body?.contactEmail, 'contactEmail', 200) ?? null, contactPhone: optionalString(body?.contactPhone, 'contactPhone', 50) ?? null, taxId: optionalString(body?.taxId, 'taxId', 100) ?? null, currencyCode: optionalString(body?.currencyCode, 'currencyCode', 10) ?? null, paymentTerms: optionalString(body?.paymentTerms, 'paymentTerms', 200) ?? null };
     const ph = hashPayload({ code: payload.code, name: payload.name });
@@ -66,9 +96,38 @@ export class SupplyChainService {
   }
 
   // Sales
-  listCustomers(user: RequestUser) { return this.prisma.customer.findMany({ where: { organizationId: user.organizationId }, orderBy: { code: 'asc' }, take: 500 }); }
-  listSalesOrders(user: RequestUser) { return this.prisma.salesOrder.findMany({ where: { organizationId: user.organizationId }, include: { lines: true }, orderBy: { createdAt: 'desc' }, take: 200 }); }
-  listSalesShipments(user: RequestUser) { return this.prisma.salesShipment.findMany({ where: { organizationId: user.organizationId }, include: { lines: true }, orderBy: { createdAt: 'desc' }, take: 200 }); }
+  async listCustomers(user: RequestUser, query: { cursor?: string | null; limit?: number }) {
+    const { cursor, limit } = parseCursorPagination(query);
+    const items = await this.prisma.customer.findMany({
+      where: { organizationId: user.organizationId },
+      orderBy: { id: 'asc' },
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: limit + 1,
+    });
+    return applyCursorPagination(items, limit, cursor, (item) => item.id);
+  }
+  async listSalesOrders(user: RequestUser, query: { cursor?: string | null; limit?: number }) {
+    const { cursor, limit } = parseCursorPagination(query);
+    const items = await this.prisma.salesOrder.findMany({
+      where: { organizationId: user.organizationId },
+      include: { lines: true },
+      orderBy: { id: 'desc' },
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: limit + 1,
+    });
+    return applyCursorPagination(items, limit, cursor, (item) => item.id);
+  }
+  async listSalesShipments(user: RequestUser, query: { cursor?: string | null; limit?: number }) {
+    const { cursor, limit } = parseCursorPagination(query);
+    const items = await this.prisma.salesShipment.findMany({
+      where: { organizationId: user.organizationId },
+      include: { lines: true },
+      orderBy: { id: 'desc' },
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: limit + 1,
+    });
+    return applyCursorPagination(items, limit, cursor, (item) => item.id);
+  }
   async createCustomer(user: RequestUser, body: any, idempotencyKey: string) {
     const payload = { code: requiredString(body?.code, 'code', 100), name: requiredString(body?.name, 'name', 200), contactName: optionalString(body?.contactName, 'contactName', 200) ?? null, contactEmail: optionalString(body?.contactEmail, 'contactEmail', 200) ?? null, contactPhone: optionalString(body?.contactPhone, 'contactPhone', 50) ?? null, taxId: optionalString(body?.taxId, 'taxId', 100) ?? null, currencyCode: optionalString(body?.currencyCode, 'currencyCode', 10) ?? null, paymentTerms: optionalString(body?.paymentTerms, 'paymentTerms', 200) ?? null };
     const ph = hashPayload({ code: payload.code, name: payload.name });
@@ -124,8 +183,28 @@ export class SupplyChainService {
   }
 
   // Returns
-  listCustomerReturns(user: RequestUser) { return this.prisma.customerReturn.findMany({ where: { organizationId: user.organizationId }, include: { lines: true }, orderBy: { createdAt: 'desc' }, take: 200 }); }
-  listSupplierReturns(user: RequestUser) { return this.prisma.supplierReturn.findMany({ where: { organizationId: user.organizationId }, include: { lines: true }, orderBy: { createdAt: 'desc' }, take: 200 }); }
+  async listCustomerReturns(user: RequestUser, query: { cursor?: string | null; limit?: number }) {
+    const { cursor, limit } = parseCursorPagination(query);
+    const items = await this.prisma.customerReturn.findMany({
+      where: { organizationId: user.organizationId },
+      include: { lines: true },
+      orderBy: { id: 'desc' },
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: limit + 1,
+    });
+    return applyCursorPagination(items, limit, cursor, (item) => item.id);
+  }
+  async listSupplierReturns(user: RequestUser, query: { cursor?: string | null; limit?: number }) {
+    const { cursor, limit } = parseCursorPagination(query);
+    const items = await this.prisma.supplierReturn.findMany({
+      where: { organizationId: user.organizationId },
+      include: { lines: true },
+      orderBy: { id: 'desc' },
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: limit + 1,
+    });
+    return applyCursorPagination(items, limit, cursor, (item) => item.id);
+  }
   async createCustomerReturn(user: RequestUser, body: any, idempotencyKey: string) {
     const payload = { salesOrderId: requiredUuid(body?.salesOrderId, 'salesOrderId'), returnNumber: requiredString(body?.returnNumber, 'returnNumber', 100), note: optionalString(body?.note, 'note', 2000) ?? null };
     const ph = hashPayload({ salesOrderId: payload.salesOrderId, returnNumber: payload.returnNumber });

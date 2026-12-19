@@ -1,4 +1,11 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { Permissions } from '../auth/permissions.decorator.js';
 import { PermissionsGuard } from '../auth/permissions.guard.js';
@@ -7,6 +14,7 @@ import type { RequestUser } from '../auth/auth.types.js';
 import { requireUser } from '../common/request-user.js';
 import { ManufacturingService } from './manufacturing.service.js';
 import { IdempotencyKey } from '../common/idempotency.js';
+import { ListBomsQuery, ListOrdersQuery } from './dto/list-queries.dto.js';
 
 @Controller('manufacturing')
 @UseGuards(AuthGuard, PermissionsGuard)
@@ -15,11 +23,23 @@ export class ManufacturingController {
 
   @Get('boms')
   @Permissions('manufacturing.read')
-  listBoms(@CurrentUser() user?: RequestUser) { return this.svc.listBoms(requireUser(user)); }
+  async listBoms(
+    @CurrentUser() user?: RequestUser,
+    @Query() query?: ListBomsQuery,
+  ) {
+    const result = await this.svc.listBoms(requireUser(user), query ?? {});
+    return result.items;
+  }
 
   @Get('orders')
   @Permissions('manufacturing.read')
-  listOrders(@CurrentUser() user?: RequestUser) { return this.svc.listOrders(requireUser(user)); }
+  async listOrders(
+    @CurrentUser() user?: RequestUser,
+    @Query() query?: ListOrdersQuery,
+  ) {
+    const result = await this.svc.listOrders(requireUser(user), query ?? {});
+    return result.items;
+  }
 
   @Post('boms')
   @Permissions('manufacturing.manage_bom')
