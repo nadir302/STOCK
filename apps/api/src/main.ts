@@ -3,17 +3,11 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
-import { loadAppConfig } from './config/env.js';
+import { configureApp } from './configure-app.js';
 
 async function bootstrap(): Promise<void> {
-  const config = loadAppConfig();
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-
-  app.set('trust proxy', config.trustProxy);
-  app.setGlobalPrefix('api/v1');
-  app.enableCors({ origin: config.corsOrigin });
-  app.enableShutdownHooks();
-
+  const config = await configureApp(app);
   await app.listen(config.port);
 }
 

@@ -1,0 +1,179 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { PrismaService } from '../database/prisma.service.js';
+import type { RequestUser } from '../auth/auth.types.js';
+import { mapDbError } from '../common/db-error.js';
+import { optionalInt, optionalString, optionalUuid, requiredDecimalString, requiredString, requiredUuid } from '../common/validate.js';
+import { hashPayload } from '../common/canonical-json.js';
+
+
+@Injectable()
+export class SupplyChainService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  // Purchasing
+  listSuppliers(user: RequestUser) { return this.prisma.supplier.findMany({ where: { organizationId: user.organizationId }, orderBy: { code: 'asc' }, take: 500 }); }
+  listPurchaseOrders(user: RequestUser) { return this.prisma.purchaseOrder.findMany({ where: { organizationId: user.organizationId }, include: { lines: true }, orderBy: { createdAt: 'desc' }, take: 200 }); }
+  listGoodsReceipts(user: RequestUser) { return this.prisma.goodsReceipt.findMany({ where: { organizationId: user.organizationId }, include: { lines: true }, orderBy: { createdAt: 'desc' }, take: 200 }); }
+  async createSupplier(user: RequestUser, body: any, idempotencyKey: string) {
+    const payload = { code: requiredString(body?.code, 'code', 100), name: requiredString(body?.name, 'name', 200), contactName: optionalString(body?.contactName, 'contactName', 200) ?? null, contactEmail: optionalString(body?.contactEmail, 'contactEmail', 200) ?? null, contactPhone: optionalString(body?.contactPhone, 'contactPhone', 50) ?? null, taxId: optionalString(body?.taxId, 'taxId', 100) ?? null, currencyCode: optionalString(body?.currencyCode, 'currencyCode', 10) ?? null, paymentTerms: optionalString(body?.paymentTerms, 'paymentTerms', 200) ?? null };
+    const ph = hashPayload({ code: payload.code, name: payload.name });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."create_supplier"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'create_supplier'}::text, ${idempotencyKey}::text, ${ph}::text, ${payload.code}::text, ${payload.name}::text, ${payload.contactName}::text, ${payload.contactEmail}::text, ${payload.contactPhone}::text, ${payload.taxId}::text, ${payload.currencyCode}::text, ${payload.paymentTerms}::text) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async createPurchaseOrder(user: RequestUser, body: any, idempotencyKey: string) {
+    const payload = { supplierId: requiredUuid(body?.supplierId, 'supplierId'), poNumber: requiredString(body?.poNumber, 'poNumber', 100), note: optionalString(body?.note, 'note', 2000) ?? null };
+    const ph = hashPayload({ supplierId: payload.supplierId, poNumber: payload.poNumber, note: payload.note });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."create_purchase_order"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'create_purchase_order'}::text, ${idempotencyKey}::text, ${ph}::text, ${payload.supplierId}::uuid, ${payload.poNumber}::text, ${payload.note}::text) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async submitPurchaseOrder(user: RequestUser, body: any, idempotencyKey: string) {
+    const poId = requiredUuid(body?.purchaseOrderId, 'purchaseOrderId');
+    const ph = hashPayload({ purchaseOrderId: poId });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."submit_purchase_order"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'submit_purchase_order'}::text, ${idempotencyKey}::text, ${ph}::text, ${poId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async approvePurchaseOrder(user: RequestUser, body: any, idempotencyKey: string) {
+    const poId = requiredUuid(body?.purchaseOrderId, 'purchaseOrderId');
+    const ph = hashPayload({ purchaseOrderId: poId });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."approve_purchase_order"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'approve_purchase_order'}::text, ${idempotencyKey}::text, ${ph}::text, ${poId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async addPurchaseOrderLine(user: RequestUser, body: any, idempotencyKey: string) {
+    const payload = { purchaseOrderId: requiredUuid(body?.purchaseOrderId, 'purchaseOrderId'), lineNo: optionalInt(body?.lineNo, 'lineNo', 0, 1, 100000), productId: requiredUuid(body?.productId, 'productId'), orderedQuantity: requiredDecimalString(body?.orderedQuantity, 'orderedQuantity'), overReceiptTolerance: requiredDecimalString(body?.overReceiptTolerance ?? '0', 'overReceiptTolerance'), warehouseId: requiredUuid(body?.warehouseId, 'warehouseId'), locationId: requiredUuid(body?.locationId, 'locationId'), unitPrice: optionalString(body?.unitPrice, 'unitPrice', 50) ?? null, currencyCode: optionalString(body?.currencyCode, 'currencyCode', 10) ?? null, expectedDate: optionalString(body?.expectedDate, 'expectedDate', 64) ?? null, note: optionalString(body?.note, 'note', 2000) ?? null };
+    const ph = hashPayload(payload);
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."add_purchase_order_line"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'add_purchase_order_line'}::text, ${idempotencyKey}::text, ${ph}::text, ${payload.purchaseOrderId}::uuid, ${payload.lineNo}::int, ${payload.productId}::uuid, ${payload.orderedQuantity}::numeric, ${payload.overReceiptTolerance}::numeric, ${payload.warehouseId}::uuid, ${payload.locationId}::uuid, ${payload.unitPrice}::numeric, ${payload.currencyCode}::text, ${payload.expectedDate}::date, ${payload.note}::text) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async createGoodsReceipt(user: RequestUser, body: any, idempotencyKey: string) {
+    const payload = { purchaseOrderId: requiredUuid(body?.purchaseOrderId, 'purchaseOrderId'), receiptNumber: requiredString(body?.receiptNumber, 'receiptNumber', 100), note: optionalString(body?.note, 'note', 2000) ?? null };
+    const ph = hashPayload(payload);
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."create_goods_receipt"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'create_goods_receipt'}::text, ${idempotencyKey}::text, ${ph}::text, ${payload.purchaseOrderId}::uuid, ${payload.receiptNumber}::text, ${payload.note}::text) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async recordGoodsReceiptLine(user: RequestUser, body: any, idempotencyKey: string) {
+    const payload = { goodsReceiptId: requiredUuid(body?.goodsReceiptId, 'goodsReceiptId'), purchaseOrderLineId: requiredUuid(body?.purchaseOrderLineId, 'purchaseOrderLineId'), lineNo: optionalInt(body?.lineNo, 'lineNo', 0, 1, 100000), receivedQuantity: requiredDecimalString(body?.receivedQuantity, 'receivedQuantity'), destinationState: optionalString(body?.destinationState, 'destinationState', 50) ?? 'ON_HAND', lotId: optionalUuid(body?.lotId, 'lotId') ?? null, note: optionalString(body?.note, 'note', 2000) ?? null };
+    const ph = hashPayload(payload);
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."record_goods_receipt_line"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'record_goods_receipt_line'}::text, ${idempotencyKey}::text, ${ph}::text, ${payload.goodsReceiptId}::uuid, ${payload.purchaseOrderLineId}::uuid, ${payload.lineNo}::int, ${payload.receivedQuantity}::numeric, ${payload.destinationState}::public."MovementState", ${payload.lotId}::uuid, ${payload.note}::text) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async submitGoodsReceipt(user: RequestUser, body: any, idempotencyKey: string) {
+    const goodsReceiptId = requiredUuid(body?.goodsReceiptId, 'goodsReceiptId');
+    const ph = hashPayload({ goodsReceiptId });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."submit_goods_receipt"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'submit_goods_receipt'}::text, ${idempotencyKey}::text, ${ph}::text, ${goodsReceiptId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async postGoodsReceipt(user: RequestUser, body: any, idempotencyKey: string) {
+    const goodsReceiptId = requiredUuid(body?.goodsReceiptId, 'goodsReceiptId');
+    const ph = hashPayload({ goodsReceiptId });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."post_goods_receipt"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'post_goods_receipt'}::text, ${idempotencyKey}::text, ${ph}::text, ${goodsReceiptId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async reverseGoodsReceipt(user: RequestUser, body: any, idempotencyKey: string) {
+    const goodsReceiptId = requiredUuid(body?.goodsReceiptId, 'goodsReceiptId');
+    const ph = hashPayload({ goodsReceiptId });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."reverse_goods_receipt"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'reverse_goods_receipt'}::text, ${idempotencyKey}::text, ${ph}::text, ${goodsReceiptId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+
+  // Sales
+  listCustomers(user: RequestUser) { return this.prisma.customer.findMany({ where: { organizationId: user.organizationId }, orderBy: { code: 'asc' }, take: 500 }); }
+  listSalesOrders(user: RequestUser) { return this.prisma.salesOrder.findMany({ where: { organizationId: user.organizationId }, include: { lines: true }, orderBy: { createdAt: 'desc' }, take: 200 }); }
+  listSalesShipments(user: RequestUser) { return this.prisma.salesShipment.findMany({ where: { organizationId: user.organizationId }, include: { lines: true }, orderBy: { createdAt: 'desc' }, take: 200 }); }
+  async createCustomer(user: RequestUser, body: any, idempotencyKey: string) {
+    const payload = { code: requiredString(body?.code, 'code', 100), name: requiredString(body?.name, 'name', 200), contactName: optionalString(body?.contactName, 'contactName', 200) ?? null, contactEmail: optionalString(body?.contactEmail, 'contactEmail', 200) ?? null, contactPhone: optionalString(body?.contactPhone, 'contactPhone', 50) ?? null, taxId: optionalString(body?.taxId, 'taxId', 100) ?? null, currencyCode: optionalString(body?.currencyCode, 'currencyCode', 10) ?? null, paymentTerms: optionalString(body?.paymentTerms, 'paymentTerms', 200) ?? null };
+    const ph = hashPayload({ code: payload.code, name: payload.name });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."create_customer"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'create_customer'}::text, ${idempotencyKey}::text, ${ph}::text, ${payload.code}::text, ${payload.name}::text, ${payload.contactName}::text, ${payload.contactEmail}::text, ${payload.contactPhone}::text, ${payload.taxId}::text, ${payload.currencyCode}::text, ${payload.paymentTerms}::text) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async createSalesOrder(user: RequestUser, body: any, idempotencyKey: string) {
+    const customerId = requiredUuid(body?.customerId, 'customerId');
+    const soNumber = requiredString(body?.soNumber, 'soNumber', 100);
+    const lines = body?.lines ?? [];
+    if (!Array.isArray(lines) || lines.length === 0 || lines.length > 500) throw new BadRequestException('Invalid lines');
+    const note = optionalString(body?.note, 'note', 2000) ?? null;
+    const ph = hashPayload({ customerId, soNumber, lines, note });
+    try {
+      const r = await this.prisma.$queryRaw<Array<{id:string}>>`
+        SELECT public."create_sales_order"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'create_sales_order'}::text, ${idempotencyKey}::text, ${ph}::text, ${customerId}::uuid, ${soNumber}::text, ${JSON.stringify(lines)}::jsonb, ${note}::text) AS id`;
+      return { id: r[0]?.id, idempotencyKey };
+    } catch (e) { mapDbError(e); }
+  }
+  async createSalesShipment(user: RequestUser, body: any, idempotencyKey: string) {
+    const payload = { salesOrderId: requiredUuid(body?.salesOrderId, 'salesOrderId'), shipmentNumber: requiredString(body?.shipmentNumber, 'shipmentNumber', 100), note: optionalString(body?.note, 'note', 2000) ?? null };
+    const ph = hashPayload(payload);
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."create_sales_shipment"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'create_sales_shipment'}::text, ${idempotencyKey}::text, ${ph}::text, ${payload.salesOrderId}::uuid, ${payload.shipmentNumber}::text, ${payload.note}::text) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async recordShipmentLine(user: RequestUser, body: any, idempotencyKey: string) {
+    const payload = { shipmentId: requiredUuid(body?.shipmentId, 'shipmentId'), salesOrderLineId: requiredUuid(body?.salesOrderLineId, 'salesOrderLineId'), lineNo: optionalInt(body?.lineNo, 'lineNo', 0, 1, 100000), shippedQuantity: requiredDecimalString(body?.shippedQuantity, 'shippedQuantity'), sourceState: optionalString(body?.sourceState, 'sourceState', 50) ?? 'ON_HAND', lotId: optionalUuid(body?.lotId, 'lotId') ?? null, reservationId: optionalUuid(body?.reservationId, 'reservationId') ?? null, serialIds: Array.isArray(body?.serialIds) ? body.serialIds.map((s: unknown) => requiredUuid(s, 'serialIds')) : null, note: optionalString(body?.note, 'note', 2000) ?? null };
+    const ph = hashPayload(payload);
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."record_shipment_line"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'record_shipment_line'}::text, ${idempotencyKey}::text, ${ph}::text, ${payload.shipmentId}::uuid, ${payload.salesOrderLineId}::uuid, ${payload.lineNo}::int, ${payload.shippedQuantity}::numeric, ${payload.sourceState}::public."MovementState", ${payload.lotId}::uuid, ${payload.reservationId}::uuid, ${payload.serialIds}::uuid[], ${payload.note}::text) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async submitSalesShipment(user: RequestUser, body: any, idempotencyKey: string) {
+    const shipmentId = requiredUuid(body?.shipmentId ?? body?.salesShipmentId, 'shipmentId');
+    const ph = hashPayload({ shipmentId });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."submit_sales_shipment"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'submit_sales_shipment'}::text, ${idempotencyKey}::text, ${ph}::text, ${shipmentId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async submitSalesOrder(user: RequestUser, body: any, idempotencyKey: string) {
+    const soId = requiredUuid(body?.salesOrderId, 'salesOrderId');
+    const ph = hashPayload({ salesOrderId: soId });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."submit_sales_order"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'submit_sales_order'}::text, ${idempotencyKey}::text, ${ph}::text, ${soId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async approveSalesOrder(user: RequestUser, body: any, idempotencyKey: string) {
+    const soId = requiredUuid(body?.salesOrderId, 'salesOrderId');
+    const ph = hashPayload({ salesOrderId: soId });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."approve_sales_order"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'approve_sales_order'}::text, ${idempotencyKey}::text, ${ph}::text, ${soId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async postSalesShipment(user: RequestUser, body: any, idempotencyKey: string) {
+    const salesShipmentId = requiredUuid(body?.salesShipmentId ?? body?.shipmentId, 'shipmentId');
+    const ph = hashPayload({ salesShipmentId });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."post_sales_shipment"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'post_sales_shipment'}::text, ${idempotencyKey}::text, ${ph}::text, ${salesShipmentId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async reverseSalesShipment(user: RequestUser, body: any, idempotencyKey: string) {
+    const salesShipmentId = requiredUuid(body?.salesShipmentId ?? body?.shipmentId, 'shipmentId');
+    const ph = hashPayload({ salesShipmentId });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."reverse_sales_shipment"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'reverse_sales_shipment'}::text, ${idempotencyKey}::text, ${ph}::text, ${salesShipmentId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+
+  // Returns
+  listCustomerReturns(user: RequestUser) { return this.prisma.customerReturn.findMany({ where: { organizationId: user.organizationId }, include: { lines: true }, orderBy: { createdAt: 'desc' }, take: 200 }); }
+  listSupplierReturns(user: RequestUser) { return this.prisma.supplierReturn.findMany({ where: { organizationId: user.organizationId }, include: { lines: true }, orderBy: { createdAt: 'desc' }, take: 200 }); }
+  async createCustomerReturn(user: RequestUser, body: any, idempotencyKey: string) {
+    const payload = { salesOrderId: requiredUuid(body?.salesOrderId, 'salesOrderId'), returnNumber: requiredString(body?.returnNumber, 'returnNumber', 100), note: optionalString(body?.note, 'note', 2000) ?? null };
+    const ph = hashPayload({ salesOrderId: payload.salesOrderId, returnNumber: payload.returnNumber });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."create_customer_return"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'create_customer_return'}::text, ${idempotencyKey}::text, ${ph}::text, ${payload.salesOrderId}::uuid, ${payload.returnNumber}::text, ${payload.note}::text) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async postCustomerReturn(user: RequestUser, body: any, idempotencyKey: string) {
+    const customerReturnId = requiredUuid(body?.customerReturnId, 'customerReturnId');
+    const ph = hashPayload({ customerReturnId });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."post_customer_return"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'post_customer_return'}::text, ${idempotencyKey}::text, ${ph}::text, ${customerReturnId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async recordCustomerReturnLine(user: RequestUser, body: any, idempotencyKey: string) {
+    const payload = { customerReturnId: requiredUuid(body?.customerReturnId, 'customerReturnId'), salesShipmentLineId: requiredUuid(body?.salesShipmentLineId, 'salesShipmentLineId'), lineNo: optionalInt(body?.lineNo, 'lineNo', 0, 1, 100000), returnedQuantity: requiredDecimalString(body?.returnedQuantity, 'returnedQuantity'), destinationState: optionalString(body?.destinationState, 'destinationState', 50) ?? 'ON_HAND', lotId: optionalUuid(body?.lotId, 'lotId') ?? null, serialIds: Array.isArray(body?.serialIds) ? body.serialIds.map((s: unknown) => requiredUuid(s, 'serialIds')) : null, note: optionalString(body?.note, 'note', 2000) ?? null };
+    const ph = hashPayload(payload);
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."record_customer_return_line"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'record_customer_return_line'}::text, ${idempotencyKey}::text, ${ph}::text, ${payload.customerReturnId}::uuid, ${payload.salesShipmentLineId}::uuid, ${payload.lineNo}::int, ${payload.returnedQuantity}::numeric, ${payload.destinationState}::public."MovementState", ${payload.lotId}::uuid, ${payload.serialIds}::uuid[], ${payload.note}::text) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async submitCustomerReturn(user: RequestUser, body: any, idempotencyKey: string) {
+    const customerReturnId = requiredUuid(body?.customerReturnId, 'customerReturnId');
+    const ph = hashPayload({ customerReturnId });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."submit_customer_return"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'submit_customer_return'}::text, ${idempotencyKey}::text, ${ph}::text, ${customerReturnId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async reverseCustomerReturn(user: RequestUser, body: any, idempotencyKey: string) {
+    const customerReturnId = requiredUuid(body?.customerReturnId, 'customerReturnId');
+    const ph = hashPayload({ customerReturnId });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."reverse_customer_return"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'reverse_customer_return'}::text, ${idempotencyKey}::text, ${ph}::text, ${customerReturnId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async createSupplierReturn(user: RequestUser, body: any, idempotencyKey: string) {
+    const payload = { purchaseOrderId: requiredUuid(body?.purchaseOrderId, 'purchaseOrderId'), returnNumber: requiredString(body?.returnNumber, 'returnNumber', 100), note: optionalString(body?.note, 'note', 2000) ?? null };
+    const ph = hashPayload({ purchaseOrderId: payload.purchaseOrderId, returnNumber: payload.returnNumber });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."create_supplier_return"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'create_supplier_return'}::text, ${idempotencyKey}::text, ${ph}::text, ${payload.purchaseOrderId}::uuid, ${payload.returnNumber}::text, ${payload.note}::text) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async recordSupplierReturnLine(user: RequestUser, body: any, idempotencyKey: string) {
+    const payload = { supplierReturnId: requiredUuid(body?.supplierReturnId, 'supplierReturnId'), purchaseOrderLineId: requiredUuid(body?.purchaseOrderLineId, 'purchaseOrderLineId'), goodsReceiptLineId: optionalUuid(body?.goodsReceiptLineId, 'goodsReceiptLineId') ?? null, lineNo: optionalInt(body?.lineNo, 'lineNo', 0, 1, 100000), returnedQuantity: requiredDecimalString(body?.returnedQuantity, 'returnedQuantity'), sourceState: optionalString(body?.sourceState, 'sourceState', 50) ?? 'ON_HAND', lotId: optionalUuid(body?.lotId, 'lotId') ?? null, serialIds: Array.isArray(body?.serialIds) ? body.serialIds.map((s: unknown) => requiredUuid(s, 'serialIds')) : null, note: optionalString(body?.note, 'note', 2000) ?? null };
+    const ph = hashPayload(payload);
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."record_supplier_return_line"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'record_supplier_return_line'}::text, ${idempotencyKey}::text, ${ph}::text, ${payload.supplierReturnId}::uuid, ${payload.purchaseOrderLineId}::uuid, ${payload.goodsReceiptLineId}::uuid, ${payload.lineNo}::int, ${payload.returnedQuantity}::numeric, ${payload.sourceState}::public."MovementState", ${payload.lotId}::uuid, ${payload.serialIds}::uuid[], ${payload.note}::text) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async submitSupplierReturn(user: RequestUser, body: any, idempotencyKey: string) {
+    const supplierReturnId = requiredUuid(body?.supplierReturnId, 'supplierReturnId');
+    const ph = hashPayload({ supplierReturnId });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."submit_supplier_return"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'submit_supplier_return'}::text, ${idempotencyKey}::text, ${ph}::text, ${supplierReturnId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async postSupplierReturn(user: RequestUser, body: any, idempotencyKey: string) {
+    const supplierReturnId = requiredUuid(body?.supplierReturnId, 'supplierReturnId');
+    const ph = hashPayload({ supplierReturnId });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."post_supplier_return"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'post_supplier_return'}::text, ${idempotencyKey}::text, ${ph}::text, ${supplierReturnId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async reverseSupplierReturn(user: RequestUser, body: any, idempotencyKey: string) {
+    const supplierReturnId = requiredUuid(body?.supplierReturnId, 'supplierReturnId');
+    const ph = hashPayload({ supplierReturnId });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."reverse_supplier_return"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'reverse_supplier_return'}::text, ${idempotencyKey}::text, ${ph}::text, ${supplierReturnId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+}

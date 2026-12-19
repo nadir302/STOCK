@@ -2,10 +2,26 @@ import { Module } from '@nestjs/common';
 import { AccessModule } from './access/access.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { CatalogModule } from './catalog/catalog.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
+import { InventoryModule } from './inventory/inventory.module.js';
+import { ManufacturingModule } from './operations/manufacturing.module.js';
+import { SupplyChainModule } from './operations/supply-chain.module.js';
+import { WarehousesModule } from './warehouses/warehouses.module.js';
 
 @Module({
-  imports: [DatabaseModule, HealthModule, AccessModule, AuditModule, AuthModule],
+  imports: [
+    DatabaseModule,
+    HealthModule,
+    AccessModule,
+    AuditModule,
+    AuthModule,
+    CatalogModule,
+    WarehousesModule,
+    InventoryModule,
+    ManufacturingModule,
+    SupplyChainModule,
+  ],
 })
 export class AppModule {}

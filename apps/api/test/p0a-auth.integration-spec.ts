@@ -6,6 +6,7 @@ import { Test } from '@nestjs/testing';
 import { createHmac, randomUUID } from 'node:crypto';
 import { hashPassword } from '../src/access/password.js';
 import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/configure-app.js';
 import { PrismaService } from '../src/database/prisma.service.js';
 import {
   assignRole,
@@ -71,8 +72,7 @@ describe('P0-A auth hardening (integration)', () => {
     process.env.AUTH_TRUST_PROXY = 'false';
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
-    (app as any).set('trust proxy', false);
-    app.setGlobalPrefix('api/v1');
+    await configureApp(app);
     await app.init();
     prisma = app.get(PrismaService);
   });
@@ -215,8 +215,7 @@ describe('P0-A login throttling (integration)', () => {
     process.env.AUTH_TRUST_PROXY = trustProxy ? 'true' : 'false';
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     const app = moduleRef.createNestApplication();
-    (app as any).set('trust proxy', trustProxy);
-    app.setGlobalPrefix('api/v1');
+    await configureApp(app);
     await app.init();
     return app;
   }

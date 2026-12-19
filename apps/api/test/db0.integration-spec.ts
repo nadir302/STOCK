@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import type { Pool } from 'pg';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/configure-app.js';
 import { PrismaService } from '../src/database/prisma.service.js';
 import { createOwnerPool } from './helpers/db.js';
 
@@ -20,7 +21,7 @@ describe('DB-0 database and API harness (integration)', () => {
     }).compile();
 
     app = moduleRef.createNestApplication();
-    app.setGlobalPrefix('api/v1');
+    await configureApp(app);
     await app.init();
     prisma = app.get(PrismaService);
   });
