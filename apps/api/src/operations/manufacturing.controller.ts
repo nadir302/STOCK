@@ -27,8 +27,7 @@ export class ManufacturingController {
     @CurrentUser() user?: RequestUser,
     @Query() query?: ListBomsQuery,
   ) {
-    const result = await this.svc.listBoms(requireUser(user), query ?? {});
-    return result.items;
+    return this.svc.listBoms(requireUser(user), query ?? {});
   }
 
   @Get('orders')
@@ -37,8 +36,7 @@ export class ManufacturingController {
     @CurrentUser() user?: RequestUser,
     @Query() query?: ListOrdersQuery,
   ) {
-    const result = await this.svc.listOrders(requireUser(user), query ?? {});
-    return result.items;
+    return this.svc.listOrders(requireUser(user), query ?? {});
   }
 
   @Post('boms')

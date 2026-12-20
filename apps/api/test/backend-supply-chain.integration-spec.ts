@@ -213,7 +213,7 @@ describe('Supply chain HTTP E2E (integration)', () => {
 
     // Document is visible via HTTP list for the owning org only.
     const listed = await GET('/goods-receipts', c.token).expect(200);
-    const found = listed.body.find((x: any) => x.id === grnId);
+    const found = listed.body.items.find((x: any) => x.id === grnId);
     expect(found).toBeTruthy();
     expect(found.status).toBe('DRAFT');
     expect(found.lines).toHaveLength(1);
@@ -489,7 +489,7 @@ describe('Supply chain HTTP E2E (integration)', () => {
     }, c.token).expect(201);
 
     const listed = await GET('/sales-shipments', c.token).expect(200);
-    const found = listed.body.find((x: any) => x.id === shipmentId);
+    const found = listed.body.items.find((x: any) => x.id === shipmentId);
     expect(found).toBeTruthy();
     expect(found.status).toBe('DRAFT');
     expect(found.lines).toHaveLength(1);
@@ -753,7 +753,7 @@ describe('Supply chain HTTP E2E (integration)', () => {
 
     const cr = await POST('/customer-returns', { salesOrderId: so.soId, returnNumber: 'CR-1' }, c.token).expect(201);
     const crId = cr.body.id as string;
-    const listed = (await GET('/customer-returns', c.token).expect(200)).body.find((x: any) => x.id === crId);
+    const listed = (await GET('/customer-returns', c.token).expect(200)).body.items.find((x: any) => x.id === crId);
     expect(listed.status).toBe('DRAFT');
     expect(listed.lines).toEqual([]);
 
@@ -843,7 +843,7 @@ describe('Supply chain HTTP E2E (integration)', () => {
 
     const sr = await POST('/supplier-returns', { purchaseOrderId: poId, returnNumber: 'SR-1' }, c.token).expect(201);
     const srId = sr.body.id as string;
-    const listed = (await GET('/supplier-returns', c.token).expect(200)).body.find((x: any) => x.id === srId);
+    const listed = (await GET('/supplier-returns', c.token).expect(200)).body.items.find((x: any) => x.id === srId);
     expect(listed.status).toBe('DRAFT');
     expect(listed.lines).toEqual([]);
 
@@ -941,7 +941,7 @@ describe('Supply chain HTTP E2E (integration)', () => {
     // Reads are tenant-scoped.
     for (const path of ['/purchase-orders', '/goods-receipts', '/sales-orders', '/sales-shipments', '/customer-returns', '/supplier-returns']) {
       const res = await GET(path, b.token).expect(200);
-      expect(res.body).toEqual([]);
+      expect(res.body).toEqual({ items: [], nextCursor: null });
     }
 
     // Cross-tenant write attempts are rejected with 400/404 and no leakage of internals.

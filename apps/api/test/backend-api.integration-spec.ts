@@ -154,7 +154,7 @@ describe('Backend API (integration)', () => {
     expect(Number(fg.onHandQuantity)).toBe(2);
 
     const orders = await request(app.getHttpServer()).get('/api/v1/manufacturing/orders').set('Authorization', `Bearer ${token}`).expect(200);
-    expect(orders.body.find((o: any) => o.id === orderId).status).toBe('POSTED');
+    expect(orders.body.items.find((o: any) => o.id === orderId).status).toBe('POSTED');
   });
 
   it('rejects invalid input (UUID/required fields/quantity) with 400', async () => {
