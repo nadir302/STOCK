@@ -185,4 +185,14 @@ describe('Contract API (S1)', () => {
     expect(ok.body.items.length).toBeLessThanOrEqual(1);
     expect(Object.prototype.hasOwnProperty.call(ok.body, 'nextCursor')).toBe(true);
   });
+
+  it('returns standard envelope for unknown route (404)', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/v1/does-not-exist')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(404);
+    expect(typeof res.body.error?.code).toBe('string');
+    expect(typeof res.body.error?.requestId).toBe('string');
+    expect(res.headers['x-request-id']).toBe(res.body.error.requestId);
+  });
 });
