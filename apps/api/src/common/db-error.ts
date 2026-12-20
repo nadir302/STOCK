@@ -29,6 +29,8 @@ const CONSTRAINT_MAP: Record<string, { code: any; message?: string }> = {
   session_revocation_expiry_past: { code: 'BAD_REQUEST' },
   session_revocation_expiry_too_far: { code: 'BAD_REQUEST' },
   session_revocation_user_org_mismatch: { code: 'FORBIDDEN' },
+  grn_reversal_exceeded: { code: 'INVALID_STATE_TRANSITION' },
+  PurchaseOrderLine_returned_within_received_check: { code: 'INVALID_STATE_TRANSITION' },
 };
 
 export function mapDbErrorToAppError(error: unknown): AppError | null {
@@ -55,6 +57,12 @@ export function mapDbErrorToAppError(error: unknown): AppError | null {
   }
   if (pgCode === '23514' && /idempotency key .*different actor/i.test(message)) {
     return new AppError('IDEMPOTENCY_ACTOR_MISMATCH');
+  }
+  // DEF-32: the pg driver adapter does not surface the constraint field for
+  // generic 23514 errors, so fall back to our deterministic guard marker /
+  // the CHECK constraint name that PostgreSQL includes in its message.
+  if (pgCode === '23514' && /grn_reversal_exceeded|PurchaseOrderLine_returned_within_received_check/.test(message)) {
+    return new AppError('INVALID_STATE_TRANSITION');
   }
 
   // Explicit SQLSTATE handling (no broad message matching)

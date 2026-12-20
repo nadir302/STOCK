@@ -7,6 +7,7 @@ export const ERROR_CODES = {
   FORBIDDEN: { status: 403, code: 'FORBIDDEN', message: 'Forbidden' },
   RESOURCE_NOT_FOUND: { status: 404, code: 'RESOURCE_NOT_FOUND', message: 'Resource not found' },
   CONFLICT: { status: 409, code: 'CONFLICT', message: 'Conflict' },
+  INVALID_STATE_TRANSITION: { status: 409, code: 'INVALID_STATE_TRANSITION', message: 'Invalid state transition' },
   IDEMPOTENCY_KEY_REQUIRED: { status: 400, code: 'IDEMPOTENCY_KEY_REQUIRED', message: 'Idempotency-Key header is required' },
   IDEMPOTENCY_KEY_INVALID: { status: 400, code: 'IDEMPOTENCY_KEY_INVALID', message: 'Idempotency-Key header is invalid' },
   IDEMPOTENCY_PAYLOAD_MISMATCH: { status: 409, code: 'IDEMPOTENCY_PAYLOAD_MISMATCH', message: 'Idempotency key was already used with a different payload' },

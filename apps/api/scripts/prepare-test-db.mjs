@@ -108,6 +108,25 @@ async function main() {
   if (!existsSync(prismaCli)) {
     fail(`Prisma CLI entry point not found at ${prismaCli}; run pnpm install`);
   }
+  const generate = spawnSync(
+    process.execPath,
+    [prismaCli, 'generate'],
+    {
+      cwd: apiRoot,
+      stdio: 'inherit',
+      env: {
+        ...process.env,
+        MIGRATION_DATABASE_URL: process.env.TEST_MIGRATION_DATABASE_URL,
+        PRISMA_HIDE_UPDATE_MESSAGE: '1',
+      },
+    },
+  );
+  if (generate.error) {
+    fail(`failed to run prisma generate: ${generate.error.message}`);
+  }
+  if (generate.status !== 0) {
+    fail(`prisma generate exited with code ${generate.status}`);
+  }
   const deploy = spawnSync(
     process.execPath,
     [prismaCli, 'migrate', 'deploy'],

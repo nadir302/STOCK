@@ -1520,11 +1520,11 @@ describe('DB-5b returns (runtime)', () => {
     await expectZeroReconciliation(owner, fx.org.id);
   });
 
-  it('DB-4 reverse_goods_receipt interaction: received drops below returnedQuantity; GREATEST clamps on reversal', async () => {
+  it('DB-4 reverse_goods_receipt interaction: DEF-32 rejects reversal after supplier return and leaves state unchanged', async () => {
     const fx = await setupInventoryOrg(owner, { permissions: DB5B_PERMISSIONS });
     const { poId, lineId } = await createApprovedPo(fx, { ordered: '10' });
     const gr = await makeReceipt(fx, { poId, lineId, qty: '6' });
-    // Extra stock lets DB-4 reverse the receipt movement after the supplier return removed stock.
+    // Extra stock lets the supplier return succeed even if the receipt moved 6 units.
     await seedStock(fx, '6');
 
     const sr = await makeSupplierReturn(fx, poId);
@@ -1540,46 +1540,27 @@ describe('DB-5b returns (runtime)', () => {
     });
     expect(bal?.onHandQuantity).toBe('10.000000'); // 6 seed + 6 receipt - 2 supplier return
 
-    await reverseGoodsReceipt(runtime, {
-      orgId: fx.org.id, actorId: fx.actor.id, key: key('grr'), hash: hashPayload({ g: 1 }), goodsReceiptId: gr.grId,
-    });
-    bal = await getBalance(runtime, {
-      orgId: fx.org.id, productId: fx.product.id, warehouseId: fx.warehouse.id, locationId: fx.location.id,
-    });
-    expect(bal?.onHandQuantity).toBe('4.000000');
-    let pol = await owner.query(
-      `SELECT "receivedQuantity"::text, "returnedQuantity"::text FROM "PurchaseOrderLine" WHERE "id"=$1`,
-      [lineId],
-    );
-    expect(pol.rows[0]).toMatchObject({ receivedQuantity: '0.000000', returnedQuantity: '2.000000' });
-    const po = await owner.query(`SELECT "status"::text FROM "PurchaseOrder" WHERE "id"=$1`, [poId]);
-    expect(po.rows[0].status).toBe('APPROVED');
-
-    // returnedQuantity projection (2) > receivedQuantity (0): new returns blocked.
-    const sr2 = await makeSupplierReturn(fx, poId);
-    await recordSupplierReturnLine(runtime, {
-      orgId: fx.org.id, actorId: fx.actor.id, key: key('sl2'), hash: hashPayload({ s: 2 }),
-      supplierReturnId: sr2, purchaseOrderLineId: lineId, lineNo: 1, returnedQuantity: '1',
-    });
+    // DEF-32: reversal would set receivedQuantity to 0 while returnedQuantity is 2.
     await expect(
-      postSupplierReturn(runtime, {
-        orgId: fx.org.id, actorId: fx.actor.id, key: key('sp2'), hash: hashPayload({ p: 2 }), supplierReturnId: sr2,
+      reverseGoodsReceipt(runtime, {
+        orgId: fx.org.id, actorId: fx.actor.id, key: key('grr'), hash: hashPayload({ g: 1 }), goodsReceiptId: gr.grId,
       }),
-    ).rejects.toMatchObject({ code: '23514', constraint: 'return_exceeds_received' });
+    ).rejects.toMatchObject({ code: '23514', constraint: 'grn_reversal_exceeded' });
 
-    // Reversing the original supplier return clamps projection at 0 and restores stock.
-    await reverseSupplierReturn(runtime, {
-      orgId: fx.org.id, actorId: fx.actor.id, key: key('srr'), hash: hashPayload({ r: 1 }), supplierReturnId: sr,
-    });
-    bal = await getBalance(runtime, {
-      orgId: fx.org.id, productId: fx.product.id, warehouseId: fx.warehouse.id, locationId: fx.location.id,
-    });
-    expect(bal?.onHandQuantity).toBe('6.000000');
-    pol = await owner.query(
+    // No state change on the rejected reversal.
+    const grRow = await owner.query(`SELECT "status"::text FROM "GoodsReceipt" WHERE "id"=$1`, [gr.grId]);
+    expect(grRow.rows[0].status).toBe('POSTED');
+    const pol = await owner.query(
       `SELECT "receivedQuantity"::text, "returnedQuantity"::text FROM "PurchaseOrderLine" WHERE "id"=$1`,
       [lineId],
     );
-    expect(pol.rows[0]).toMatchObject({ receivedQuantity: '0.000000', returnedQuantity: '0.000000' });
+    expect(pol.rows[0]).toMatchObject({ receivedQuantity: '6.000000', returnedQuantity: '2.000000' });
+    const po = await owner.query(`SELECT "status"::text FROM "PurchaseOrder" WHERE "id"=$1`, [poId]);
+    expect(po.rows[0].status).toBe('PARTIALLY_RECEIVED');
+    bal = await getBalance(runtime, {
+      orgId: fx.org.id, productId: fx.product.id, warehouseId: fx.warehouse.id, locationId: fx.location.id,
+    });
+    expect(bal?.onHandQuantity).toBe('10.000000');
     await expectZeroReconciliation(owner, fx.org.id);
   });
 
