@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Param,
   Post,
   Query,
   UseGuards,
@@ -46,6 +47,12 @@ export class InventoryController {
     @Query() query?: ListReservationsQuery,
   ) {
     return this.inventory.listReservations(requireUser(user), query ?? {});
+  }
+
+  @Get('lots/:lotId/genealogy')
+  @Permissions('inventory.read')
+  lotGenealogy(@CurrentUser() user: RequestUser | undefined, @Param('lotId') lotId: string) {
+    return this.inventory.lotGenealogy(requireUser(user), lotId);
   }
 
   @Post('movements/post')

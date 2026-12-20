@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
 import type { RequestUser } from '../auth/auth.types.js';
 import { mapDbError } from '../common/db-error.js';
+import { AppError } from '../common/errors.js';
 import { optionalInt, optionalString, optionalUuid, requiredDecimalString, requiredString, requiredUuid } from '../common/validate.js';
 import { hashPayload } from '../common/canonical-json.js';
 import { parseCursorPagination, applyCursorPagination } from '../common/pagination.js';
@@ -164,5 +165,58 @@ export class InventoryService {
         SELECT * FROM public."reconcile_stock_balances"(${user.organizationId}::uuid)`;
       return { driftRows: rows, ok: rows.length === 0 };
     } catch (e) { mapDbError(e); }
+  }
+
+  async lotGenealogy(user: RequestUser, lotId: string) {
+    try {
+      const id = requiredUuid(lotId, 'lotId');
+      const lot = await this.prisma.productLot.findFirst({
+        where: { id, organizationId: user.organizationId },
+        select: { id: true, productId: true, lotNumber: true, manufacturedAt: true, expiresAt: true, supplierLotNumber: true },
+      });
+      if (!lot) throw new AppError('RESOURCE_NOT_FOUND');
+
+      const [movements, receiptLines, shipmentLines, customerReturnLines, supplierReturnLines, productionComponents] = await Promise.all([
+        this.prisma.stockMovement.findMany({
+          where: { organizationId: user.organizationId, OR: [{ sourceLotId: id }, { destinationLotId: id }] },
+          orderBy: [{ occurredAt: 'asc' }, { id: 'asc' }],
+          select: { id: true, movementType: true, quantity: true, productId: true, sourceWarehouseId: true, sourceLocationId: true, sourceLotId: true, destinationWarehouseId: true, destinationLocationId: true, destinationLotId: true, businessReferenceType: true, businessReferenceId: true, occurredAt: true, reversalOfMovementId: true },
+        }),
+        this.prisma.goodsReceiptLine.findMany({
+          where: { organizationId: user.organizationId, lotId: id },
+          select: { id: true, goodsReceiptId: true, purchaseOrderLineId: true, receivedQuantity: true, movementId: true },
+        }),
+        this.prisma.salesShipmentLine.findMany({
+          where: { organizationId: user.organizationId, lotId: id },
+          select: { id: true, salesShipmentId: true, salesOrderLineId: true, shippedQuantity: true, movementId: true },
+        }),
+        this.prisma.customerReturnLine.findMany({
+          where: { organizationId: user.organizationId, lotId: id },
+          select: { id: true, customerReturnId: true, salesShipmentLineId: true, returnedQuantity: true, movementId: true },
+        }),
+        this.prisma.supplierReturnLine.findMany({
+          where: { organizationId: user.organizationId, lotId: id },
+          select: { id: true, supplierReturnId: true, purchaseOrderLineId: true, returnedQuantity: true, movementId: true },
+        }),
+        this.prisma.productionOrderComponent.findMany({
+          where: { organizationId: user.organizationId, lotId: id },
+          select: { id: true, productionOrderId: true, componentProductId: true, requiredQuantity: true, movementId: true },
+        }),
+      ]);
+
+      // Upstream: movements that brought/produced this lot (destination is this lot).
+      // Downstream: movements that consumed/shipped this lot (source is this lot).
+      const upstream = movements.filter((m) => m.destinationLotId === id || (m.destinationLotId == null && m.sourceLotId !== id));
+      const downstream = movements.filter((m) => m.sourceLotId === id);
+
+      return {
+        lot,
+        upstream: { movements: upstream, receiptLines, customerReturnLines },
+        downstream: { movements: downstream, shipmentLines, supplierReturnLines, productionComponents },
+      };
+    } catch (e) {
+      if (e instanceof AppError) throw e;
+      mapDbError(e);
+    }
   }
 }
