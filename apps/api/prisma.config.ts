@@ -14,6 +14,6 @@ export default defineConfig({
   },
   datasource: {
     // Migrations run as the owner/migration role, never as the API runtime role.
-    url: env('MIGRATION_DATABASE_URL'),
+    url: env('DEV_MIGRATION_DATABASE_URL'),
   },
 });

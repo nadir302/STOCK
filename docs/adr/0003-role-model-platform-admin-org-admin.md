@@ -29,9 +29,9 @@ The original DB-1 design named the platform role `SUPER_ADMIN`. During design re
 
 ### Runtime and migration database roles
 
-- Migrations and ownership use the `stockflow` PostgreSQL owner role through `MIGRATION_DATABASE_URL`.
+- Migrations and ownership use the `stockflow` PostgreSQL owner role through `DEV_MIGRATION_DATABASE_URL`.
 - The API and integration tests connect as the separate non-owner `stockflow_runtime` login role through `DATABASE_URL` / `TEST_DATABASE_URL`. The runtime role is `NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`, owns no objects, cannot create in `public`, and has no privileges on `_prisma_migrations`.
-- `pnpm db:bootstrap-roles` creates/updates the runtime role and grants only `CONNECT` on the application database. All schema, table, and function privileges are granted by reviewed migration SQL. This makes the privilege matrix independently testable and prevents the runtime login from altering schema, deleting retained identities, or mutating the audit log.
+- `pnpm db:bootstrap-roles` creates/updates the runtime role and grants only `CONNECT` on the application database. All schema, table, and function privileges are granted by reviewed migration SQL. This makes the privilege matrix independently testable and prevents the runtime login from altering schema, deleting retained identities, or mutating the audit log. Integration tests never invoke this bootstrap against the development database.
 
 ### Prisma composite relations and nested connects
 

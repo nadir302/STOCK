@@ -116,7 +116,7 @@ async function main() {
       stdio: 'inherit',
       env: {
         ...process.env,
-        MIGRATION_DATABASE_URL: process.env.TEST_MIGRATION_DATABASE_URL,
+        DEV_MIGRATION_DATABASE_URL: process.env.TEST_MIGRATION_DATABASE_URL,
         PRISMA_HIDE_UPDATE_MESSAGE: '1',
       },
     },
@@ -127,6 +127,9 @@ async function main() {
   if (generate.status !== 0) {
     fail(`prisma generate exited with code ${generate.status}`);
   }
+  console.log(
+    `[prepare-test-db] applying migrations to database ${databaseName} via TEST_MIGRATION_DATABASE_URL`,
+  );
   const deploy = spawnSync(
     process.execPath,
     [prismaCli, 'migrate', 'deploy'],
@@ -135,7 +138,7 @@ async function main() {
       stdio: 'inherit',
       env: {
         ...process.env,
-        MIGRATION_DATABASE_URL: process.env.TEST_MIGRATION_DATABASE_URL,
+        DEV_MIGRATION_DATABASE_URL: process.env.TEST_MIGRATION_DATABASE_URL,
         PRISMA_HIDE_UPDATE_MESSAGE: '1',
       },
     },

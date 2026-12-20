@@ -5,9 +5,9 @@
 // migration revokes/grants on "_prisma_migrations" before Prisma creates that
 // table in the shadow DB, so shadow replay fails with P3006/P3018 (42P01).
 // `prisma migrate diff --from-config-datasource --to-schema ... --script`
-// compares the live development datasource (already migrated to the last
-// applied migration) with schema.prisma and emits the delta as read-only SQL.
-// It never writes to the database.
+// compares the live development datasource (`DEV_MIGRATION_DATABASE_URL`,
+// already migrated to the last applied migration) with schema.prisma and emits
+// the delta as read-only SQL. It never writes to the database.
 //
 // Usage (from apps/api, or via root `pnpm db:generate-migration`):
 //   node scripts/generate-migration.mjs <snake_case_name> [--dry-run]
@@ -39,8 +39,8 @@ if (!/^[a-z][a-z0-9_]*$/.test(name)) {
   fail('usage: node scripts/generate-migration.mjs <snake_case_name> [--dry-run]');
   process.exit();
 }
-if (!process.env.MIGRATION_DATABASE_URL?.trim()) {
-  fail('MIGRATION_DATABASE_URL is required (used read-only by migrate diff)');
+if (!process.env.DEV_MIGRATION_DATABASE_URL?.trim()) {
+  fail('DEV_MIGRATION_DATABASE_URL is required (used read-only by migrate diff)');
   process.exit();
 }
 

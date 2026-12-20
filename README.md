@@ -51,7 +51,7 @@ pnpm-workspace.yaml     Workspace and pnpm build-script policy
 
 DB-1 separates schema ownership from API runtime access:
 
-- **Owner/migration role** (`stockflow` in local Compose): owns all tables and runs Prisma migrations via `MIGRATION_DATABASE_URL` (and `TEST_MIGRATION_DATABASE_URL` for tests).
+- **Owner/migration role** (`stockflow` in local Compose): owns all tables and runs Prisma migrations via `DEV_MIGRATION_DATABASE_URL` for the local development database (and `TEST_MIGRATION_DATABASE_URL` for tests).
 - **Runtime role** (`stockflow_runtime`): non-owner login role with no superuser/createdb/createrole/replication/bypass-RLS attributes and no privileges on `_prisma_migrations`. The API connects as this role via `DATABASE_URL`; integration tests use `TEST_DATABASE_URL`.
 
 `.env` is ignored by Git and is the single local environment file for Docker Compose, the API, scripts, and Prisma. Existing process environment variables take precedence over `.env`, so production does not depend on a file. Passwords must be letters and digits only, or URL-encoded inside connection strings.
@@ -73,7 +73,7 @@ pnpm db:migrate           # applies migrations as the owner role
 pnpm prisma:generate
 ```
 
-`db:bootstrap-roles` must run before the first migration because the reviewed migration grants table privileges to `stockflow_runtime`. Every future migration must also `GRANT`/`REVOKE` explicitly for `stockflow_runtime`; see [deployment notes](docs/deployment-notes.md). `pnpm test:integration` reruns the bootstrap and then recreates the isolated `stockflow_test` database (database name must end in `_test`) from `template0` before applying both migrations as owner.
+`db:bootstrap-roles` is an explicit owner/migration-role task and must run before the first migration because the reviewed migration grants table privileges to `stockflow_runtime`. Every future migration must also `GRANT`/`REVOKE` explicitly for `stockflow_runtime`; see [deployment notes](docs/deployment-notes.md). `pnpm test:integration` never bootstraps roles against the development database; it recreates the isolated `stockflow_test` database (database name must end in `_test`) from `template0`, generates the Prisma client, and applies all migrations as the test owner role.
 
 Default local ports:
 
@@ -118,14 +118,14 @@ If the database query fails, the endpoint returns `503` with `status: "error"` a
 | `pnpm db:down` | Stop and remove containers; keeps the named data volume |
 | `pnpm db:logs` | Follow PostgreSQL logs |
 | `pnpm db:ps` | Show Compose service status |
-| `pnpm db:bootstrap-roles` | Create/update the non-owner runtime role and grant database `CONNECT` |
+| `pnpm db:bootstrap-roles` | Create/update the non-owner runtime role and grant database `CONNECT` using `DEV_MIGRATION_DATABASE_URL` (explicit owner task) |
 | `pnpm prisma:validate` | Validate the Prisma schema |
 | `pnpm prisma:generate` | Generate the Prisma client into the ignored `apps/api/src/generated/` folder |
-| `pnpm db:migrate` | Apply pending migrations with `prisma migrate deploy` as the owner role |
+| `pnpm db:migrate` | Apply pending migrations with `prisma migrate deploy` as the owner role using `DEV_MIGRATION_DATABASE_URL` |
 | `pnpm db:status` | Show migration status |
 | `pnpm typecheck` | Generate client and run `tsc --noEmit` |
 | `pnpm test` | Run unit tests with Jest |
-| `pnpm test:integration` | Bootstrap roles, recreate `stockflow_test`, migrate as owner, run integration tests against real PostgreSQL |
+| `pnpm test:integration` | Recreate `stockflow_test`, migrate as test owner, and run integration tests without bootstrapping development roles |
 | `pnpm build` | Build the API |
 | `pnpm verify` | Run the full verification sequence |
 

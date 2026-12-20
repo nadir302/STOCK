@@ -6,7 +6,7 @@ These notes cover database deployment and migration rules for StockFlow 360. Nev
 
 | Role | Purpose | Credentials / URL |
 |---|---|---|
-| Owner / migration role (`stockflow` locally) | Owns schema objects, applies migrations, bootstraps the runtime role, runs owner-only maintenance and security-definer trigger logic. Superuser only in local Docker Compose. | `MIGRATION_DATABASE_URL` (Prisma CLI), plus `TEST_MIGRATION_DATABASE_URL` for tests |
+| Owner / migration role (`stockflow` locally) | Owns schema objects, applies migrations, bootstraps the runtime role, runs owner-only maintenance and security-definer trigger logic. Superuser only in local Docker Compose. | `DEV_MIGRATION_DATABASE_URL` (Prisma CLI), plus `TEST_MIGRATION_DATABASE_URL` for tests |
 | Runtime role (`stockflow_runtime`) | Non-owner login used by the API and integration tests. Has only the reviewed database, schema, table, sequence and function privileges granted by migrations. | `DATABASE_URL` (API), plus `TEST_DATABASE_URL` for tests; password from `RUNTIME_DB_PASSWORD` during bootstrap |
 
 `stockflow_runtime` is created/altered by the bootstrap script; its password is never logged.
@@ -15,7 +15,7 @@ These notes cover database deployment and migration rules for StockFlow 360. Nev
 
 **The runtime role must exist before migrations run.** DB-1 migration SQL explicitly revokes and grants privileges on `stockflow_runtime`; applying migrations before bootstrapping the role fails with a role-does-not-exist error. Run in this order:
 
-1. Provision PostgreSQL and the owner/migration role/database. Set `MIGRATION_DATABASE_URL` and a distinct `RUNTIME_DB_PASSWORD` (at least 12 characters) in the environment or local `.env`.
+1. Provision PostgreSQL and the owner/migration role/database. Set `DEV_MIGRATION_DATABASE_URL` and a distinct `RUNTIME_DB_PASSWORD` (at least 12 characters) in the environment or local `.env`.
 2. Install dependencies and generate the Prisma client:
 
    ```powershell
@@ -37,14 +37,14 @@ These notes cover database deployment and migration rules for StockFlow 360. Nev
    pnpm db:status
    ```
 
-   `db:migrate` runs `prisma migrate deploy` against `MIGRATION_DATABASE_URL`. It must not use the runtime role.
+   `db:migrate` runs `prisma migrate deploy` against `DEV_MIGRATION_DATABASE_URL`. It must not use the runtime role.
 5. Start the API with `DATABASE_URL` using `stockflow_runtime`. The runtime role must not own tables and must not be able to read `_prisma_migrations`.
 
 If a previous migration was attempted before the runtime role existed, fix the cause by running `pnpm db:bootstrap-roles` and then re-running `pnpm db:migrate`; do not paper over missing grants with ad hoc production SQL, because fresh environments and tests apply only migration SQL.
 
 ### Test database
 
-`pnpm test:integration` performs the bootstrap first, then `scripts/prepare-test-db.mjs` verifies `stockflow_runtime` exists, recreates the isolated database whose name must end in `_test` from `template0` owned by the owner/migration role, grants `CONNECT` to `stockflow_runtime`, and applies all migrations as owner. `TEST_MIGRATION_DATABASE_URL` and `TEST_DATABASE_URL` must point at that test database's owner and runtime roles respectively. If the runtime role is absent, test database preparation fails with an explicit instruction to run `db:bootstrap-roles`.
+`pnpm test:integration` never invokes `db:bootstrap-roles` and never uses `DEV_MIGRATION_DATABASE_URL` for migrations. `scripts/prepare-test-db.mjs` verifies `stockflow_runtime` exists, recreates the isolated database named by `TEST_MIGRATION_DATABASE_URL` (must end in `_test`) from `template0` owned by the owner/migration role, grants `CONNECT` to `stockflow_runtime`, generates the Prisma client, and applies all migrations as owner with the Prisma CLI child environment forced to `DEV_MIGRATION_DATABASE_URL=TEST_MIGRATION_DATABASE_URL`. `TEST_MIGRATION_DATABASE_URL` and `TEST_DATABASE_URL` must point at that test database's owner and runtime roles respectively. If the runtime role is absent, test database preparation fails with an explicit instruction to run `db:bootstrap-roles` separately.
 
 ## Rule for every future migration
 
@@ -65,6 +65,8 @@ If a previous migration was attempted before the runtime role existed, fix the c
 
 `prisma migrate dev` cannot be used in this repository: it replays all migrations on a shadow database, and the DB-1 migration (`20261215193950_db1_organization_access`) revokes/grants privileges on `_prisma_migrations` before Prisma creates that table in the shadow database, so replay fails with `P3006`/`P3018` (SQLSTATE `42P01`, `relation "_prisma_migrations" does not exist`). This is a known, documented constraint — not a reason to edit the applied DB-1 migration.
 
+If an explicit development-only `prisma migrate dev` run is required, use `node apps/api/scripts/migrate-dev.mjs --confirm-dev` (or `pnpm --filter @stockflow/api db:migrate:dev --confirm-dev`). The runner requires `--confirm-dev`, prints the target database name, refuses runtime-role or `*_test` targets, and must never be used by tests or automated verification.
+
 Instead, generate the delta with `prisma migrate diff`, which is read-only against the development datasource:
 
 ```powershell
@@ -79,7 +81,7 @@ pnpm db:generate-migration <snake_case_name>
 #    -> apps/api/prisma/migrations/<timestamp>_<name>/migration.sql
 ```
 
-`apps/api/scripts/generate-migration.mjs` wraps `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` (datasource = `MIGRATION_DATABASE_URL`, i.e. the dev DB migrated to the last applied migration). It never applies anything. After generation:
+`apps/api/scripts/generate-migration.mjs` wraps `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` (datasource = `DEV_MIGRATION_DATABASE_URL`, i.e. the dev DB migrated to the last applied migration). It never applies anything. After generation:
 
 1. **Review every generated statement.** The development datasource must already be at the previous migration (`pnpm db:migrate` first), otherwise the diff includes unrelated drift.
 2. **Append reviewed custom SQL** in a marked section (functions, CHECKs, triggers, partial indexes, views, seeds, explicit `GRANT`/`REVOKE` for runtime as required above). Partial indexes, views, and generated columns exist only in custom SQL — Prisma does not model them, so future diffs will propose dropping them. **Revert those drops when reviewing future generated diffs.**

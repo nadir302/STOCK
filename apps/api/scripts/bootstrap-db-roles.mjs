@@ -39,8 +39,8 @@ function parsePostgresUrl(raw, name) {
 
 async function main() {
   const ownerUrl = parsePostgresUrl(
-    process.env.MIGRATION_DATABASE_URL,
-    'MIGRATION_DATABASE_URL',
+    process.env.DEV_MIGRATION_DATABASE_URL,
+    'DEV_MIGRATION_DATABASE_URL',
   );
   const runtimePassword = process.env.RUNTIME_DB_PASSWORD?.trim();
   if (!runtimePassword || runtimePassword.length < 12) {
@@ -50,7 +50,7 @@ async function main() {
   const ownerRole = decodeURIComponent(ownerUrl.username);
   const databaseName = decodeURIComponent(ownerUrl.pathname.slice(1));
   if (ownerRole === RUNTIME_ROLE) {
-    fail('MIGRATION_DATABASE_URL must not use the runtime role');
+    fail('DEV_MIGRATION_DATABASE_URL must not use the runtime role');
   }
 
   ownerUrl.searchParams.delete('schema');
