@@ -27,8 +27,7 @@ export class InventoryController {
     @CurrentUser() user: RequestUser | undefined,
     @Query() query?: ListBalancesQuery,
   ) {
-    const result = await this.inventory.listBalances(requireUser(user), query ?? {});
-    return result.items;
+    return this.inventory.listBalances(requireUser(user), query ?? {});
   }
 
   @Get('movements')
@@ -37,8 +36,7 @@ export class InventoryController {
     @CurrentUser() user: RequestUser | undefined,
     @Query() query?: ListMovementsQuery,
   ) {
-    const result = await this.inventory.listMovements(requireUser(user), query ?? {});
-    return result.items;
+    return this.inventory.listMovements(requireUser(user), query ?? {});
   }
 
   @Get('reservations')
@@ -47,8 +45,7 @@ export class InventoryController {
     @CurrentUser() user: RequestUser | undefined,
     @Query() query?: ListReservationsQuery,
   ) {
-    const result = await this.inventory.listReservations(requireUser(user), query ?? {});
-    return result.items;
+    return this.inventory.listReservations(requireUser(user), query ?? {});
   }
 
   @Post('movements/post')
@@ -81,3 +78,4 @@ export class InventoryController {
     return this.inventory.reconcile(requireUser(user));
   }
 }
+

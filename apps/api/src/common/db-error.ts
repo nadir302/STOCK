@@ -51,6 +51,14 @@ export function mapDbErrorToAppError(error: unknown): AppError | null {
     return new AppError(m.code, m.message ? { message: m.message } : undefined);
   }
 
+  // Some PG adapters drop the constraint field (notably for 23514). Fall back
+  // to deterministic constraint-name markers present in the DB error message.
+  for (const [name, m] of Object.entries(CONSTRAINT_MAP)) {
+    if (message.includes(name)) {
+      return new AppError(m.code, m.message ? { message: m.message } : undefined);
+    }
+  }
+
   // Deterministic idempotency conflicts raised by our own DB functions (constraint name may not be surfaced by adapter).
   if (pgCode === '23514' && /idempotency key .*different payload/i.test(message)) {
     return new AppError('IDEMPOTENCY_PAYLOAD_MISMATCH');

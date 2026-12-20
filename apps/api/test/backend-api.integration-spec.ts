@@ -123,7 +123,7 @@ describe('Backend API (integration)', () => {
       .get(`/api/v1/inventory/balances?productId=${componentProductId}`)
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
-    expect(Number(balances.body[0].onHandQuantity)).toBe(10);
+    expect(Number(balances.body.items[0].onHandQuantity)).toBe(10);
 
     const recon = await request(app.getHttpServer()).get('/api/v1/inventory/reconciliation').set('Authorization', `Bearer ${token}`).expect(200);
     expect(recon.body.ok).toBe(true);
@@ -148,8 +148,8 @@ describe('Backend API (integration)', () => {
     expect(posted.body.id).toBe(orderId);
 
     const balances = await request(app.getHttpServer()).get('/api/v1/inventory/balances').set('Authorization', `Bearer ${token}`).expect(200);
-    const comp = balances.body.find((b: any) => b.productId === componentProductId);
-    const fg = balances.body.find((b: any) => b.productId === productId);
+    const comp = balances.body.items.find((b: any) => b.productId === componentProductId);
+    const fg = balances.body.items.find((b: any) => b.productId === productId);
     expect(Number(comp.onHandQuantity)).toBe(6);
     expect(Number(fg.onHandQuantity)).toBe(2);
 
@@ -196,6 +196,6 @@ describe('Backend API (integration)', () => {
     expect(crossTenantMove.status).not.toBe(401); // was authenticated
     // balances remain isolated (no cross-tenant write occurred)
     const balancesB = await request(app.getHttpServer()).get('/api/v1/inventory/balances').set('Authorization', `Bearer ${tokenB}`).expect(200);
-    expect(balancesB.body.find((b: any) => b.productId === productId)).toBeUndefined();
+    expect(balancesB.body.items.find((b: any) => b.productId === productId)).toBeUndefined();
   });
 });

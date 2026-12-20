@@ -10,10 +10,9 @@ type Next = () => void;
 @Injectable()
 export class RequestIdMiddleware implements NestMiddleware {
   use(req: Req, res: Res, next: Next) {
-    const incoming = req.header(REQUEST_ID_HEADER);
-    const requestId = typeof incoming === 'string' && incoming.trim() && incoming.trim().length <= 128
-      ? incoming.trim()
-      : randomUUID();
+    // Server-generated only. Client-supplied X-Request-Id is intentionally
+    // ignored to keep audit/error correlation trustworthy.
+    const requestId = randomUUID();
     req.requestId = requestId;
     res.setHeader(REQUEST_ID_HEADER, requestId);
     next();
