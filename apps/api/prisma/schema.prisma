@@ -1037,8 +1037,6 @@ model GoodsReceipt {
   purchaseOrderId  String             @db.Uuid
   receiptNumber    String             @db.Text
   status           GoodsReceiptStatus @default(DRAFT)
-  returnedQuantity Decimal           @db.Decimal(18, 6) @default(0)
-  receivedQuantity Decimal           @db.Decimal(18, 6) @default(0)
   createdByUserId  String             @db.Uuid
   postedByUserId   String?            @db.Uuid
   postedAt         DateTime?          @db.Timestamptz(6)
