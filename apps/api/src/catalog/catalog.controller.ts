@@ -89,4 +89,10 @@ export class CatalogController {
   updateProduct(@CurrentUser() user: RequestUser | undefined, @Param('id') id: string, @Body() body: UpdateProductDto, @IdempotencyKey() idemKey: string) {
     return this.catalog.updateProduct(requireUser(user), id, body, idemKey);
   }
+
+  @Post('products/:id/archive')
+  @Permissions('products.manage')
+  archiveProduct(@CurrentUser() user: RequestUser | undefined, @Param('id') id: string, @IdempotencyKey() idemKey: string) {
+    return this.catalog.archiveProduct(requireUser(user), id, idemKey);
+  }
 }

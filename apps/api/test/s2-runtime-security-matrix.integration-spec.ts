@@ -249,6 +249,12 @@ describe('Slice A exhaustive runtime security matrix', () => {
     c.push({ key: 'POST /api/v1/products/:id/update', crossTenant: 'path-resource', make: (ids) => ({ method: 'POST', path: `/api/v1/products/${ids.productId}/update`, body: { name: 'Product Updated' }, idempotent: true }) });
     c.push({ key: 'POST /api/v1/warehouses/:id/update', crossTenant: 'path-resource', make: (ids) => ({ method: 'POST', path: `/api/v1/warehouses/${ids.warehouseId}/update`, body: { name: 'WH Updated' }, idempotent: true }) });
     c.push({ key: 'POST /api/v1/locations/:id/update', crossTenant: 'path-resource', make: (ids) => ({ method: 'POST', path: `/api/v1/locations/${ids.locationId}/update`, body: { name: 'Loc Updated' }, idempotent: true }) });
+    c.push({ key: 'POST /api/v1/products/:id/archive', crossTenant: 'path-resource', make: (ids) => ({ method: 'POST', path: `/api/v1/products/${ids.productId}/archive`, body: {}, idempotent: true }) });
+    c.push({ key: 'POST /api/v1/warehouses/:id/archive', crossTenant: 'path-resource', make: (ids) => ({ method: 'POST', path: `/api/v1/warehouses/${ids.warehouseId}/archive`, body: {}, idempotent: true }) });
+    c.push({ key: 'POST /api/v1/locations/:id/archive', crossTenant: 'path-resource', make: (ids) => ({ method: 'POST', path: `/api/v1/locations/${ids.locationId}/archive`, body: {}, idempotent: true }) });
+    c.push({ key: 'GET /api/v1/warehouse-zones', crossTenant: 'body-resource', make: (ids) => ({ method: 'GET', path: '/api/v1/warehouse-zones?warehouseId=' + ids.warehouseId }) });
+    c.push({ key: 'POST /api/v1/warehouse-zones', crossTenant: 'body-resource', make: (ids) => ({ method: 'POST', path: '/api/v1/warehouse-zones', body: { warehouseId: ids.warehouseId, code: 'Z' + Date.now().toString().slice(-7), name: 'Zone' }, idempotent: true }) });
+    c.push({ key: 'POST /api/v1/warehouse-zones/:id/update', crossTenant: 'path-resource', make: (ids) => ({ method: 'POST', path: `/api/v1/warehouse-zones/${ids.zoneId}/update`, body: { name: 'Zone Updated' }, idempotent: true }) });
     c.push(get('GET /api/v1/products/:id', (ids) => `/api/v1/products/${ids.productId}`, 'path-resource'));
 
     // Warehouses
@@ -462,6 +468,10 @@ describe('Slice A exhaustive runtime security matrix', () => {
     expect(failures).toEqual([]);
   });
 });
+
+
+
+
 
 
 

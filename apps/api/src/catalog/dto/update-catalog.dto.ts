@@ -13,6 +13,7 @@ export class UpdateCategoryDto {
 }
 
 export class UpdateProductDto {
+  @IsOptional() @IsString() @MaxLength(100) sku?: string;
   @IsOptional() @IsString() @MaxLength(200) name?: string;
   @IsOptional() @IsString() @MaxLength(2000) description?: string | null;
   @IsOptional() @IsString() @MaxLength(50) productType?: string;
@@ -22,5 +23,7 @@ export class UpdateProductDto {
   @IsOptional() @IsBoolean() trackSerials?: boolean;
   @IsOptional() @IsString() @Matches(DECIMAL) @MaxLength(32) minStockLevel?: string | null;
   @IsOptional() @IsString() @Matches(DECIMAL) @MaxLength(32) maxStockLevel?: string | null;
-  @IsOptional() @IsIn(['ACTIVE', 'INACTIVE', 'ARCHIVED']) status?: 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
+  @IsOptional() @IsIn(['ACTIVE', 'INACTIVE']) status?: 'ACTIVE' | 'INACTIVE';
 }
+
+

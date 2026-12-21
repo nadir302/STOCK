@@ -96,6 +96,59 @@ export class WarehousesService {
     } catch (e) { mapDbError(e); }
   }
 
+  async listZones(user: RequestUser, warehouseId: string, query: ListQuery = {}) {
+    const whId = requiredUuid(warehouseId, 'warehouseId');
+    const wh = await this.prisma.warehouse.findFirst({ where: { id: whId, organizationId: user.organizationId }, select: { id: true } });
+    if (!wh) throw new AppError('RESOURCE_NOT_FOUND');
+    const { q, paginated, cursor, limit } = listArgs(query);
+    const where: Record<string, unknown> = { organizationId: user.organizationId, warehouseId: whId };
+    if (q) where.OR = [{ code: { contains: q, mode: 'insensitive' } }, { name: { contains: q, mode: 'insensitive' } }];
+    const items = await this.prisma.warehouseZone.findMany({ where: where as never, orderBy: [{ code: 'asc' }, { id: 'asc' }], take: paginated ? limit + 1 : 500 });
+    if (!paginated && !q) return items;
+    const page = applyCursorPagination(items, limit, cursor, (i) => i.id);
+    return paginated ? page : items;
+  }
+
+  async createZone(user: RequestUser, body: any, idempotencyKey: string) {
+    const payload = {
+      warehouseId: requiredUuid(body?.warehouseId, 'warehouseId'),
+      code: requiredString(body?.code, 'code', 50),
+      name: requiredString(body?.name, 'name', 200),
+    };
+    const payloadHash = hashPayload(payload);
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const wh = await tx.warehouse.findFirst({ where: { id: payload.warehouseId, organizationId: user.organizationId }, select: { id: true } });
+        if (!wh) throw new AppError('RESOURCE_NOT_FOUND');
+        const claim = await claimIdempotency(tx, { organizationId: user.organizationId, actorUserId: user.userId, operation: 'create_zone', idempotencyKey, payloadHash });
+        if (!claim.claimed) return { id: claim.responseId };
+        const created = await tx.warehouseZone.create({ data: { organizationId: user.organizationId, ...payload } });
+        await completeIdempotency(tx, { organizationId: user.organizationId, operation: 'create_zone', idempotencyKey, responseType: 'WarehouseZone', responseId: created.id });
+        return created;
+      });
+    } catch (e) { mapDbError(e); }
+  }
+
+  async updateZone(user: RequestUser, id: string, body: any, idempotencyKey: string) {
+    const zoneId = requiredUuid(id, 'id');
+    const data: Record<string, unknown> = {};
+    const code = optionalString(body?.code, 'code', 50); if (code !== undefined) data.code = code;
+    const name = optionalString(body?.name, 'name', 200); if (name !== undefined) data.name = name;
+    if (Object.keys(data).length === 0) throw new AppError('VALIDATION_FAILED', { message: 'No updatable fields provided' });
+    const payloadHash = hashPayload({ id: zoneId, ...data });
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const existing = await tx.warehouseZone.findFirst({ where: { id: zoneId, organizationId: user.organizationId }, select: { id: true } });
+        if (!existing) throw new AppError('RESOURCE_NOT_FOUND');
+        const claim = await claimIdempotency(tx, { organizationId: user.organizationId, actorUserId: user.userId, operation: 'update_zone', idempotencyKey, payloadHash });
+        if (!claim.claimed) return { id: claim.responseId };
+        const updated = await tx.warehouseZone.update({ where: { id: zoneId }, data: data as never });
+        await completeIdempotency(tx, { organizationId: user.organizationId, operation: 'update_zone', idempotencyKey, responseType: 'WarehouseZone', responseId: updated.id });
+        return updated;
+      });
+    } catch (e) { mapDbError(e); }
+  }
+
   async listLocations(user: RequestUser, warehouseId: string, query: ListQuery = {}) {
     const whId = requiredUuid(warehouseId, 'warehouseId');
     const wh = await this.prisma.warehouse.findFirst({ where: { id: whId, organizationId: user.organizationId }, select: { id: true } });
@@ -199,4 +252,39 @@ export class WarehousesService {
     if (!warehouse) throw new AppError('RESOURCE_NOT_FOUND');
     return warehouse;
   }
+
+  async archiveWarehouse(user: RequestUser, id: string, idempotencyKey: string) {
+    const warehouseId = requiredUuid(id, 'id');
+    const payloadHash = hashPayload({ id: warehouseId, action: 'archive' });
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const existing = await tx.warehouse.findFirst({ where: { id: warehouseId, organizationId: user.organizationId }, select: { id: true, status: true } });
+        if (!existing) throw new AppError('RESOURCE_NOT_FOUND');
+        if (existing.status === 'INACTIVE') throw new AppError('CONFLICT', { message: 'Warehouse is already archived/inactive' });
+        const claim = await claimIdempotency(tx, { organizationId: user.organizationId, actorUserId: user.userId, operation: 'archive_warehouse', idempotencyKey, payloadHash });
+        if (!claim.claimed) return { id: claim.responseId };
+        const updated = await tx.warehouse.update({ where: { id: warehouseId }, data: { status: 'INACTIVE' as never } });
+        await completeIdempotency(tx, { organizationId: user.organizationId, operation: 'archive_warehouse', idempotencyKey, responseType: 'Warehouse', responseId: updated.id });
+        return updated;
+      });
+    } catch (e) { mapDbError(e); }
+  }
+
+  async archiveLocation(user: RequestUser, id: string, idempotencyKey: string) {
+    const locationId = requiredUuid(id, 'id');
+    const payloadHash = hashPayload({ id: locationId, action: 'archive' });
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const existing = await tx.storageLocation.findFirst({ where: { id: locationId, organizationId: user.organizationId }, select: { id: true, status: true } });
+        if (!existing) throw new AppError('RESOURCE_NOT_FOUND');
+        if (existing.status === 'INACTIVE') throw new AppError('CONFLICT', { message: 'Location is already archived/inactive' });
+        const claim = await claimIdempotency(tx, { organizationId: user.organizationId, actorUserId: user.userId, operation: 'archive_location', idempotencyKey, payloadHash });
+        if (!claim.claimed) return { id: claim.responseId };
+        const updated = await tx.storageLocation.update({ where: { id: locationId }, data: { status: 'INACTIVE' as never } });
+        await completeIdempotency(tx, { organizationId: user.organizationId, operation: 'archive_location', idempotencyKey, responseType: 'StorageLocation', responseId: updated.id });
+        return updated;
+      });
+    } catch (e) { mapDbError(e); }
+  }
 }
+

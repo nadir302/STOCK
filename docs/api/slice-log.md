@@ -212,3 +212,10 @@
 - Guards: SKU immutability enforced (409 CONFLICT); product tracking flags locked once stock exists (balance/movement evidence -> 409). Category/zone/parent/location tenant ownership checks return uniform 404.
 - Not completed in C: explicit archive endpoints, warehouse-zone CRUD endpoints, full search index, and dedicated C integration test suite (matrix + route audit + OpenAPI contract pass).
 - Evidence (stockflow_test DB name verified earlier): `tsc --noEmit` PASS; `s2-runtime-security-matrix.integration-spec.ts` 1 suite / 5 tests PASS (covers 101 routes incl. 5 new); OpenAPI regenerated (101 ops / 64 schemas).
+
+### Slice C - completion pass (this session)
+- Added explicit archive endpoints: POST `/api/v1/products/:id/archive`, `/warehouses/:id/archive`, `/locations/:id/archive` (idempotent, 409 when already inactive/archived). Note: schema status enums are ACTIVE/INACTIVE (no ARCHIVED value); archive maps to INACTIVE.
+- Added WarehouseZone CRUD: GET/POST `/api/v1/warehouse-zones`, POST `/api/v1/warehouse-zones/:id/update` (tenant-scoped, idempotent, validated).
+- Added additive migration `20261221190000_s4c_catalog_warehouse_ops` extending `IdempotencyRecord_operation_check` for new operations.
+- Added dedicated integration test `s4c-catalog-warehouse-mutations.integration-spec.ts`.
+- Evidence (stockflow_test, db name verified): prepare-test-db applied 13 migrations incl. new; `tsc --noEmit` PASS; `s4c-catalog-warehouse-mutations.integration-spec.ts` 1 suite / 5 tests PASS; OpenAPI regenerated (107 ops / 66 schemas).

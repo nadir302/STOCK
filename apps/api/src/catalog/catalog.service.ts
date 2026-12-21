@@ -216,7 +216,7 @@ export class CatalogService {
         const trackingChanged = (data.trackLots !== undefined && data.trackLots !== existing.trackLots)
           || (data.trackSerials !== undefined && data.trackSerials !== existing.trackSerials);
         if (trackingChanged) {
-          const balance = await tx.stockBalance.findFirst({ where: { organizationId: user.organizationId, productId: productId, OR: [{ onHandQuantity: { not: 0 as any } }, { reservedQuantity: { not: 0 as any } }, { quarantinedQuantity: { not: 0 as any } }] }, select: { id: true } });
+          const balance = await tx.stockBalance.findFirst({ where: { organizationId: user.organizationId, productId: productId }, select: { id: true } });
           const movement = balance ? null : await tx.stockMovement.findFirst({ where: { organizationId: user.organizationId, productId: productId }, select: { id: true } });
           if (balance || movement) {
             throw new AppError('CONFLICT', { message: 'Tracking flags cannot be changed once stock exists for the product' });
@@ -230,6 +230,24 @@ export class CatalogService {
       });
     } catch (e) { mapDbError(e); }
   }
+
+  async archiveProduct(user: RequestUser, id: string, idempotencyKey: string) {
+    const productId = requiredUuid(id, 'id');
+    const payloadHash = hashPayload({ id: productId, action: 'archive' });
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const existing = await tx.product.findFirst({ where: { id: productId, organizationId: user.organizationId }, select: { id: true, status: true } });
+        if (!existing) throw new AppError('RESOURCE_NOT_FOUND');
+        if (existing.status === 'INACTIVE') throw new AppError('CONFLICT', { message: 'Product is already archived/inactive' });
+        const claim = await claimIdempotency(tx, { organizationId: user.organizationId, actorUserId: user.userId, operation: 'archive_product', idempotencyKey, payloadHash });
+        if (!claim.claimed) return { id: claim.responseId };
+        const updated = await tx.product.update({ where: { id: productId }, data: { status: 'INACTIVE' as never } });
+        await completeIdempotency(tx, { organizationId: user.organizationId, operation: 'archive_product', idempotencyKey, responseType: 'Product', responseId: updated.id });
+        return updated;
+      });
+    } catch (e) { mapDbError(e); }
+  }
 }
+
 
 
