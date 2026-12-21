@@ -30,13 +30,14 @@ import { WarehousesController } from '../src/warehouses/warehouses.controller.js
 import { InventoryController } from '../src/inventory/inventory.controller.js';
 import { ManufacturingController } from '../src/operations/manufacturing.controller.js';
 import { SupplyChainController } from '../src/operations/supply-chain.controller.js';
+import { ReportsController } from '../src/reports/reports.controller.js';
 
 type RouteMeta = { method: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE'; path: string; key: string; permissions: string[]; public: boolean; self: boolean };
 const PUBLIC = new Set(['GET /api/v1/health', 'POST /api/v1/auth/login']);
 const SELF = new Set(['GET /api/v1/auth/me', 'POST /api/v1/auth/logout']);
 
 function collectRoutes(): RouteMeta[] {
-  const controllers = [AuthController, HealthController, CatalogController, WarehousesController, InventoryController, ManufacturingController, SupplyChainController];
+  const controllers = [AuthController, HealthController, CatalogController, WarehousesController, InventoryController, ManufacturingController, SupplyChainController, ReportsController];
   const routes: RouteMeta[] = [];
   for (const ctrl of controllers) {
     const ctor = ctrl as unknown as { prototype: Record<string, unknown> };
@@ -61,7 +62,7 @@ function collectRoutes(): RouteMeta[] {
 }
 
 const ALL_PERMS = [
-  'products.read','products.manage','warehouses.read','warehouses.manage','inventory.read','inventory.create_movement','inventory.manage_reservations','inventory.adjust','inventory.approve_adjustment','inventory.count',
+  'products.read','products.manage','warehouses.read','warehouses.manage','inventory.read','inventory.create_movement','inventory.manage_reservations','inventory.adjust','inventory.approve_adjustment','inventory.count','reports.read',
   'purchasing.read','purchasing.manage_supplier','purchasing.create_po','purchasing.approve_po','purchasing.receive_po','purchasing.cancel_po',
   'sales.read','sales.manage_customer','sales.create_order','sales.approve_order','sales.ship','sales.cancel_order',
   'manufacturing.read','manufacturing.manage_bom','manufacturing.manage_production',
@@ -357,6 +358,14 @@ describe('Slice A exhaustive runtime security matrix', () => {
     c.push(post('POST /api/v1/supplier-returns/post', '/api/v1/supplier-returns/post', (ids) => ({ supplierReturnId: ids.supplierReturnId })));
     c.push(post('POST /api/v1/supplier-returns/reverse', '/api/v1/supplier-returns/reverse', (ids) => ({ supplierReturnId: ids.supplierReturnId })));
 
+    c.push(get('GET /api/v1/reports/low-stock', () => '/api/v1/reports/low-stock', 'list'));
+    c.push(get('GET /api/v1/reports/stock-by-warehouse-lot', () => '/api/v1/reports/stock-by-warehouse-lot', 'list'));
+    c.push(get('GET /api/v1/reports/movement-history', () => '/api/v1/reports/movement-history', 'list'));
+    c.push(get('GET /api/v1/reports/supplier-performance', () => '/api/v1/reports/supplier-performance', 'list'));
+    c.push(get('GET /api/v1/reports/production-consumption-variance', () => '/api/v1/reports/production-consumption-variance', 'list'));
+    c.push(get('GET /api/v1/reports/transfer-discrepancies', () => '/api/v1/reports/transfer-discrepancies', 'list'));
+    c.push(get('GET /api/v1/reports/returns-summary', () => '/api/v1/reports/returns-summary', 'list'));
+    c.push(get('GET /api/v1/reports/expiring-lots', () => '/api/v1/reports/expiring-lots', 'list'));
     return c;
   }
   const allCases = cases();
@@ -468,6 +477,8 @@ describe('Slice A exhaustive runtime security matrix', () => {
     expect(failures).toEqual([]);
   });
 });
+
+
 
 
 

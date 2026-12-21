@@ -9,6 +9,7 @@ import { InventoryModule } from './inventory/inventory.module.js';
 import { ManufacturingModule } from './operations/manufacturing.module.js';
 import { SupplyChainModule } from './operations/supply-chain.module.js';
 import { WarehousesModule } from './warehouses/warehouses.module.js';
+import { ReportsModule } from './reports/reports.module.js';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { WarehousesModule } from './warehouses/warehouses.module.js';
     InventoryModule,
     ManufacturingModule,
     SupplyChainModule,
+    ReportsModule,
   ],
 })
 export class AppModule {}

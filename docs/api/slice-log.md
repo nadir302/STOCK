@@ -219,3 +219,11 @@
 - Added additive migration `20261221190000_s4c_catalog_warehouse_ops` extending `IdempotencyRecord_operation_check` for new operations.
 - Added dedicated integration test `s4c-catalog-warehouse-mutations.integration-spec.ts`.
 - Evidence (stockflow_test, db name verified): prepare-test-db applied 13 migrations incl. new; `tsc --noEmit` PASS; `s4c-catalog-warehouse-mutations.integration-spec.ts` 1 suite / 5 tests PASS; OpenAPI regenerated (107 ops / 66 schemas).
+
+### Slice J - partial (reports, read-only)
+- Added `reports.read` permission (additive migration `20261221193000_reports_read_permission`, granted to ORG_ADMIN).
+- Added read-only tenant-scoped report endpoints (GET, `reports.read`): low-stock, stock-by-warehouse-lot, movement-history, supplier-performance, production-consumption-variance, transfer-discrepancies, returns-summary, expiring-lots.
+- Read-only SQL queries scoped by `organizationId`; no protected-table writes.
+- Runtime security matrix updated for 8 report routes.
+- Evidence (stockflow_test, db name verified): prepare-test-db PASS (14 migrations); tsc PASS; `s4j-reports.integration-spec.ts` 1/3 PASS; `s2-runtime-security-matrix.integration-spec.ts` 1/5 PASS (115 routes); `s1-security-route-audit.integration-spec.ts` PASS; `contract-api.integration-spec.ts` PASS; OpenAPI regenerated (115 ops / 66 schemas).
+- Not implemented: F (TransferOrder workflow), G (tenant-scoped org admin), I (operational costing/valuation). Blocked by design: D (returns inspection/disposition), E (quality inspection), H (transportation/delivery), platform-wide org creation.
