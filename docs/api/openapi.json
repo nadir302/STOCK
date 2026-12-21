@@ -2101,7 +2101,7 @@
     }
   },
   "paths": {
-    "/api/v1/admin/accept": {
+    "/api/v1/admin/invitations/accept": {
       "post": {
         "operationId": "post_admin_accept",
         "tags": [

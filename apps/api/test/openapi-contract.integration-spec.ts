@@ -17,6 +17,9 @@ import { InventoryController } from '../src/inventory/inventory.controller.js';
 import { ManufacturingController } from '../src/operations/manufacturing.controller.js';
 import { SupplyChainController } from '../src/operations/supply-chain.controller.js';
 import { WarehousesController } from '../src/warehouses/warehouses.controller.js';
+import { ReportsController } from '../src/reports/reports.controller.js';
+import { TransfersController } from '../src/transfers/transfers.controller.js';
+import { AdminController, InvitationAcceptController } from '../src/admin/admin.controller.js';
 
 describe('Phase 1B OpenAPI contract drift', () => {
   const specPath = path.resolve(process.cwd(), '..', '..', 'docs', 'api', 'openapi.json');
@@ -26,6 +29,7 @@ describe('Phase 1B OpenAPI contract drift', () => {
     const controllers = [
       AuthController, HealthController, CatalogController, WarehousesController,
       InventoryController, ManufacturingController, SupplyChainController,
+      ReportsController, TransfersController, AdminController, InvitationAcceptController,
     ];
     const routes: string[] = [];
     for (const ctrl of controllers) {
@@ -90,10 +94,15 @@ describe('Phase 1B OpenAPI contract drift', () => {
     for (const [p, item] of Object.entries(spec.paths as Record<string, any>)) {
       for (const [method, op] of Object.entries(item) as Array<[string, any]>) {
         if (!op.requestBody) continue;
-        const bodyRef = op.requestBody.content['application/json'].schema.$ref as string;
-        const schema = spec.components.schemas[bodyRef.split('/').pop() as string];
-        expect(schema).toBeDefined();
-        expect(Object.keys(schema.properties ?? {}).length).toBeGreaterThan(0);
+        const bodySchema = op.requestBody.content['application/json'].schema;
+        if (bodySchema.$ref) {
+          const schema = spec.components.schemas[bodySchema.$ref.split('/').pop() as string];
+          expect(schema).toBeDefined();
+          expect(Object.keys(schema.properties ?? {}).length).toBeGreaterThan(0);
+        } else {
+          // inline schema is allowed; must still be a typed object
+          expect(bodySchema.type).toBe('object');
+        }
         // every POST route is expected to have a typed request body
         expect(method).toBe('post');
         expect(p).toBeTruthy();
