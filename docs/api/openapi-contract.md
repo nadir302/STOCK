@@ -45,9 +45,19 @@ All errors return:
 - Catalog/warehouse simple list endpoints (`GET /units`, `/categories`, `/products`, `/warehouses`, `/locations`) still return raw arrays. Consumer audit (2026-12-21): `apps/web` contains only package/README placeholder files and no in-repo API consumers; existing backend tests create catalog/warehouse records but do not assert a paged envelope. Decision: keep raw arrays to avoid a silent breaking contract change; pagination envelope for these routes remains a pending product decision.
 
 ## Machine-readable specification
-- OpenAPI 3.0.3: `docs/api/openapi.json` (73 operations, generated from controller/DTO metadata).
+- OpenAPI 3.0.3: `docs/api/openapi.json` (81 operations, 50 DTO schemas, generated from controller/DTO metadata).
 - Regenerate from `apps/api`: `node scripts/generate-openapi.mjs` (or `pnpm openapi:generate`).
 - Drift guard: `apps/api/test/openapi-contract.integration-spec.ts` compares spec paths/methods against registered NestJS routes and checks key DTO/idempotency/auth metadata.
+
+## Lifecycle closure commands
+- `POST /api/v1/purchase-orders/reject` (`purchasing.approve_po`): rejects a PENDING_APPROVAL PO back to DRAFT; approver must differ from creator.
+- `POST /api/v1/purchase-orders/cancel` (`purchasing.cancel_po`): cancels DRAFT/PENDING_APPROVAL/APPROVED PO with no posted/reversed receipts.
+- `POST /api/v1/sales-orders/reject` (`sales.approve_order`): rejects a PENDING_APPROVAL SO back to DRAFT; approver must differ from creator.
+- `POST /api/v1/sales-orders/cancel` (`sales.cancel_order`): cancels DRAFT/PENDING_APPROVAL/APPROVED SO without posted shipments or active reservations.
+- `POST /api/v1/manufacturing/boms/archive` (`manufacturing.manage_bom`): archives an ACTIVE BOM.
+- `POST /api/v1/inventory/movements/reverse` (`inventory.create_movement`): reverses one stock movement (body `movementId`).
+- `POST /api/v1/inventory/transfer-groups/reverse` (`inventory.create_movement`): atomically reverses all legs of a transfer group (body `transferGroupId`, returns `{ ids, idempotencyKey }`).
+- `POST /api/v1/inventory/reservations/expire` (`inventory.manage_reservations`): expires due ACTIVE reservations for the tenant (no body; returns `{ expiredCount, idempotencyKey }`).
 
 ## Traceability
 - `GET /api/v1/inventory/lots/:lotId/genealogy` (permission `inventory.read`): lot header plus upstream/downstream movements and document line links.

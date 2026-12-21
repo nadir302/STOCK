@@ -63,6 +63,15 @@ export class ManufacturingService {
     } catch (e) { mapDbError(e); }
   }
 
+  async archiveBom(user: RequestUser, body: any, idempotencyKey: string) {
+    const bomId = requiredUuid(body?.bomId, 'bomId');
+    const ph = hashPayload({ bomId, action: 'archive' });
+    try {
+      const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`SELECT public."archive_bill_of_material"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'archive_bill_of_material'}::text, ${idempotencyKey}::text, ${ph}::text, ${bomId}::uuid) AS id`;
+      return { id: rows[0]?.id, idempotencyKey };
+    } catch (e) { mapDbError(e); }
+  }
+
   async createOrder(user: RequestUser, body: any, idempotencyKey: string) {
     const payload = { orderNumber: requiredString(body?.orderNumber, 'orderNumber', 100), bomId: requiredUuid(body?.bomId, 'bomId'), destinationWarehouseId: requiredUuid(body?.destinationWarehouseId, 'destinationWarehouseId'), destinationLocationId: requiredUuid(body?.destinationLocationId, 'destinationLocationId'), outputLotId: optionalUuid(body?.outputLotId, 'outputLotId') ?? null, destinationState: optionalString(body?.destinationState, 'destinationState', 50) ?? 'ON_HAND', note: optionalString(body?.note, 'note', 2000) ?? null };
     const ph = hashPayload(payload);

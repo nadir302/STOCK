@@ -22,6 +22,7 @@ import { PostMovementDto } from './dto/post-movement.dto.js';
 import { CreateReservationDto } from './dto/create-reservation.dto.js';
 import { ConsumeReservationDto } from './dto/consume-reservation.dto.js';
 import { ReleaseReservationDto } from './dto/release-reservation.dto.js';
+import { ReverseMovementDto, ReverseTransferGroupDto } from './dto/reverse-movement.dto.js';
 
 @Controller('inventory')
 @UseGuards(AuthGuard, PermissionsGuard)
@@ -103,6 +104,26 @@ export class InventoryController {
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   releaseReservation(@CurrentUser() user: RequestUser | undefined, @Body() body: ReleaseReservationDto, @IdempotencyKey() idemKey: string) {
     return this.inventory.releaseReservation(requireUser(user), body, idemKey);
+  }
+
+  @Post('movements/reverse')
+  @Permissions('inventory.create_movement')
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
+  reverseMovement(@CurrentUser() user: RequestUser | undefined, @Body() body: ReverseMovementDto, @IdempotencyKey() idemKey: string) {
+    return this.inventory.reverseMovement(requireUser(user), body, idemKey);
+  }
+
+  @Post('transfer-groups/reverse')
+  @Permissions('inventory.create_movement')
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
+  reverseTransferGroup(@CurrentUser() user: RequestUser | undefined, @Body() body: ReverseTransferGroupDto, @IdempotencyKey() idemKey: string) {
+    return this.inventory.reverseTransferGroup(requireUser(user), body, idemKey);
+  }
+
+  @Post('reservations/expire')
+  @Permissions('inventory.manage_reservations')
+  expireReservations(@CurrentUser() user: RequestUser | undefined, @IdempotencyKey() idemKey: string) {
+    return this.inventory.expireReservations(requireUser(user), idemKey);
   }
 
   @Get('reconciliation')

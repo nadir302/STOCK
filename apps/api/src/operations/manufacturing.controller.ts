@@ -19,6 +19,7 @@ import { IdempotencyKey } from '../common/idempotency.js';
 import { ListBomsQuery, ListOrdersQuery } from './dto/list-queries.dto.js';
 import { CreateBomDto } from './manufacturing/dto/create-bom.dto.js';
 import { AddBomLineDto } from './manufacturing/dto/add-bom-line.dto.js';
+import { ArchiveBomDto } from './manufacturing/dto/archive-bom.dto.js';
 import { ActivateBomDto } from './manufacturing/dto/activate-bom.dto.js';
 import { CreateProductionOrderDto } from './manufacturing/dto/create-production-order.dto.js';
 import { RecordProductionComponentDto } from './manufacturing/dto/record-production-component.dto.js';
@@ -61,6 +62,11 @@ export class ManufacturingController {
   @Permissions('manufacturing.manage_bom')
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   activateBom(@CurrentUser() user: RequestUser | undefined, @Body() body: ActivateBomDto, @IdempotencyKey() idemKey: string) { return this.svc.activateBom(requireUser(user), body, idemKey); }
+
+  @Post('boms/archive')
+  @Permissions('manufacturing.manage_bom')
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
+  archiveBom(@CurrentUser() user: RequestUser | undefined, @Body() body: ArchiveBomDto, @IdempotencyKey() idemKey: string) { return this.svc.archiveBom(requireUser(user), body, idemKey); }
 
   @Post('orders')
   @Permissions('manufacturing.manage_production')

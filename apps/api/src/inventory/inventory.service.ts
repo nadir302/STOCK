@@ -159,6 +159,41 @@ export class InventoryService {
     } catch (e) { mapDbError(e); }
   }
 
+  async reverseMovement(user: RequestUser, body: any, idempotencyKey: string) {
+    const movementId = requiredUuid(body?.movementId, 'movementId');
+    const hash = hashPayload({ movementId });
+    try {
+      const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+        SELECT public."reverse_stock_movement"(
+          ${user.organizationId}::uuid, ${user.userId}::uuid, ${idempotencyKey}::text, ${hash}::text, ${movementId}::uuid
+        ) AS id`;
+      return { id: rows[0]?.id, idempotencyKey };
+    } catch (e) { mapDbError(e); }
+  }
+
+  async reverseTransferGroup(user: RequestUser, body: any, idempotencyKey: string) {
+    const transferGroupId = requiredUuid(body?.transferGroupId, 'transferGroupId');
+    const hash = hashPayload({ transferGroupId });
+    try {
+      const rows = await this.prisma.$queryRaw<Array<{ ids: string[] }>>`
+        SELECT public."reverse_transfer_group"(
+          ${user.organizationId}::uuid, ${user.userId}::uuid, ${idempotencyKey}::text, ${hash}::text, ${transferGroupId}::uuid
+        ) AS ids`;
+      return { ids: rows[0]?.ids ?? [], idempotencyKey };
+    } catch (e) { mapDbError(e); }
+  }
+
+  async expireReservations(user: RequestUser, idempotencyKey: string) {
+    const hash = hashPayload({ action: 'expire_reservations' });
+    try {
+      const rows = await this.prisma.$queryRaw<Array<{ cnt: number }>>`
+        SELECT public."expire_stock_reservations"(
+          ${user.organizationId}::uuid, ${user.userId}::uuid, ${idempotencyKey}::text, ${hash}::text
+        ) AS cnt`;
+      return { expiredCount: Number(rows[0]?.cnt ?? 0), idempotencyKey };
+    } catch (e) { mapDbError(e); }
+  }
+
   async reconcile(user: RequestUser) {
     try {
       const rows = await this.prisma.$queryRaw<any[]>`

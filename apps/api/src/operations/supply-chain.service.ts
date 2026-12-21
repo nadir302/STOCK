@@ -64,6 +64,16 @@ export class SupplyChainService {
     const ph = hashPayload({ purchaseOrderId: poId });
     try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."approve_purchase_order"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'approve_purchase_order'}::text, ${idempotencyKey}::text, ${ph}::text, ${poId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
   }
+  async rejectPurchaseOrder(user: RequestUser, body: any, idempotencyKey: string) {
+    const poId = requiredUuid(body?.purchaseOrderId, 'purchaseOrderId');
+    const ph = hashPayload({ purchaseOrderId: poId });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."reject_purchase_order"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'reject_purchase_order'}::text, ${idempotencyKey}::text, ${ph}::text, ${poId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async cancelPurchaseOrder(user: RequestUser, body: any, idempotencyKey: string) {
+    const poId = requiredUuid(body?.purchaseOrderId, 'purchaseOrderId');
+    const ph = hashPayload({ purchaseOrderId: poId });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."cancel_purchase_order"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'cancel_purchase_order'}::text, ${idempotencyKey}::text, ${ph}::text, ${poId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
   async addPurchaseOrderLine(user: RequestUser, body: any, idempotencyKey: string) {
     const payload = { purchaseOrderId: requiredUuid(body?.purchaseOrderId, 'purchaseOrderId'), lineNo: optionalInt(body?.lineNo, 'lineNo', 0, 1, 100000), productId: requiredUuid(body?.productId, 'productId'), orderedQuantity: requiredDecimalString(body?.orderedQuantity, 'orderedQuantity'), overReceiptTolerance: requiredDecimalString(body?.overReceiptTolerance ?? '0', 'overReceiptTolerance'), warehouseId: requiredUuid(body?.warehouseId, 'warehouseId'), locationId: requiredUuid(body?.locationId, 'locationId'), unitPrice: optionalString(body?.unitPrice, 'unitPrice', 50) ?? null, currencyCode: optionalString(body?.currencyCode, 'currencyCode', 10) ?? null, expectedDate: optionalString(body?.expectedDate, 'expectedDate', 64) ?? null, note: optionalString(body?.note, 'note', 2000) ?? null };
     const ph = hashPayload(payload);
@@ -170,6 +180,16 @@ export class SupplyChainService {
     const soId = requiredUuid(body?.salesOrderId, 'salesOrderId');
     const ph = hashPayload({ salesOrderId: soId });
     try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."approve_sales_order"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'approve_sales_order'}::text, ${idempotencyKey}::text, ${ph}::text, ${soId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async rejectSalesOrder(user: RequestUser, body: any, idempotencyKey: string) {
+    const soId = requiredUuid(body?.salesOrderId, 'salesOrderId');
+    const ph = hashPayload({ salesOrderId: soId });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."reject_sales_order"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'reject_sales_order'}::text, ${idempotencyKey}::text, ${ph}::text, ${soId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async cancelSalesOrder(user: RequestUser, body: any, idempotencyKey: string) {
+    const soId = requiredUuid(body?.salesOrderId, 'salesOrderId');
+    const ph = hashPayload({ salesOrderId: soId });
+    try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."cancel_sales_order"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'cancel_sales_order'}::text, ${idempotencyKey}::text, ${ph}::text, ${soId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
   }
   async postSalesShipment(user: RequestUser, body: any, idempotencyKey: string) {
     const salesShipmentId = requiredUuid(body?.salesShipmentId ?? body?.shipmentId, 'shipmentId');
