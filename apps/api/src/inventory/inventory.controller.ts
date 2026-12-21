@@ -6,6 +6,8 @@ import {
   Post,
   Query,
   UseGuards,
+  UsePipes,
+  ValidationPipe,
 } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { Permissions } from '../auth/permissions.decorator.js';
@@ -16,6 +18,10 @@ import { requireUser } from '../common/request-user.js';
 import { InventoryService } from './inventory.service.js';
 import { IdempotencyKey } from '../common/idempotency.js';
 import { ListBalancesQuery, ListMovementsQuery, ListReservationsQuery } from './dto/list-queries.dto.js';
+import { PostMovementDto } from './dto/post-movement.dto.js';
+import { CreateReservationDto } from './dto/create-reservation.dto.js';
+import { ConsumeReservationDto } from './dto/consume-reservation.dto.js';
+import { ReleaseReservationDto } from './dto/release-reservation.dto.js';
 
 @Controller('inventory')
 @UseGuards(AuthGuard, PermissionsGuard)
@@ -57,26 +63,30 @@ export class InventoryController {
 
   @Post('movements/post')
   @Permissions('inventory.create_movement')
-  postMovement(@CurrentUser() user: RequestUser | undefined, @Body() body: any, @IdempotencyKey() idemKey: string) {
-    return this.inventory.postMovement(requireUser(user), body ?? {}, idemKey);
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
+  postMovement(@CurrentUser() user: RequestUser | undefined, @Body() body: PostMovementDto, @IdempotencyKey() idemKey: string) {
+    return this.inventory.postMovement(requireUser(user), body, idemKey);
   }
 
   @Post('reservations')
   @Permissions('inventory.manage_reservations')
-  createReservation(@CurrentUser() user: RequestUser | undefined, @Body() body: any, @IdempotencyKey() idemKey: string) {
-    return this.inventory.createReservation(requireUser(user), body ?? {}, idemKey);
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
+  createReservation(@CurrentUser() user: RequestUser | undefined, @Body() body: CreateReservationDto, @IdempotencyKey() idemKey: string) {
+    return this.inventory.createReservation(requireUser(user), body, idemKey);
   }
 
   @Post('reservations/consume')
   @Permissions('inventory.manage_reservations')
-  consumeReservation(@CurrentUser() user: RequestUser | undefined, @Body() body: any, @IdempotencyKey() idemKey: string) {
-    return this.inventory.consumeReservation(requireUser(user), body ?? {}, idemKey);
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
+  consumeReservation(@CurrentUser() user: RequestUser | undefined, @Body() body: ConsumeReservationDto, @IdempotencyKey() idemKey: string) {
+    return this.inventory.consumeReservation(requireUser(user), body, idemKey);
   }
 
   @Post('reservations/release')
   @Permissions('inventory.manage_reservations')
-  releaseReservation(@CurrentUser() user: RequestUser | undefined, @Body() body: any, @IdempotencyKey() idemKey: string) {
-    return this.inventory.releaseReservation(requireUser(user), body ?? {}, idemKey);
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
+  releaseReservation(@CurrentUser() user: RequestUser | undefined, @Body() body: ReleaseReservationDto, @IdempotencyKey() idemKey: string) {
+    return this.inventory.releaseReservation(requireUser(user), body, idemKey);
   }
 
   @Get('reconciliation')
