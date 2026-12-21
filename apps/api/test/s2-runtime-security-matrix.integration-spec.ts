@@ -32,13 +32,14 @@ import { ManufacturingController } from '../src/operations/manufacturing.control
 import { SupplyChainController } from '../src/operations/supply-chain.controller.js';
 import { ReportsController } from '../src/reports/reports.controller.js';
 import { TransfersController } from '../src/transfers/transfers.controller.js';
+import { AdminController, InvitationAcceptController } from '../src/admin/admin.controller.js';
 
 type RouteMeta = { method: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE'; path: string; key: string; permissions: string[]; public: boolean; self: boolean };
-const PUBLIC = new Set(['GET /api/v1/health', 'POST /api/v1/auth/login']);
+const PUBLIC = new Set(['GET /api/v1/health', 'POST /api/v1/auth/login', 'POST /api/v1/admin/invitations/accept']);
 const SELF = new Set(['GET /api/v1/auth/me', 'POST /api/v1/auth/logout']);
 
 function collectRoutes(): RouteMeta[] {
-  const controllers = [AuthController, HealthController, CatalogController, WarehousesController, InventoryController, ManufacturingController, SupplyChainController, ReportsController, TransfersController];
+  const controllers = [AuthController, HealthController, CatalogController, WarehousesController, InventoryController, ManufacturingController, SupplyChainController, ReportsController, TransfersController, AdminController, InvitationAcceptController];
   const routes: RouteMeta[] = [];
   for (const ctrl of controllers) {
     const ctor = ctrl as unknown as { prototype: Record<string, unknown> };
@@ -68,6 +69,7 @@ const ALL_PERMS = [
   'sales.read','sales.manage_customer','sales.create_order','sales.approve_order','sales.ship','sales.cancel_order',
   'manufacturing.read','manufacturing.manage_bom','manufacturing.manage_production',
   'returns.read','returns.manage_customer_return','returns.manage_supplier_return',
+  'users.read','users.manage','roles.read','roles.manage',
 ];
 
 describe('Slice A exhaustive runtime security matrix', () => {
@@ -222,6 +224,13 @@ describe('Slice A exhaustive runtime security matrix', () => {
     b.transferOrderId = to.id;
     const tol = (await post(`/api/v1/transfer-orders/${b.transferOrderId}/lines`, tokenB, { lineNo: 1, productId: b.productId, sourceLocationId: b.locationId, destinationLocationId: b.location2Id, quantity: '1' })).body;
     b.transferOrderLineId = tol.id;
+
+    // Admin fixtures (Slice G)
+    const inv = (await post('/api/v1/admin/users/invite', tokenB, { email: `matrix-inv-${Date.now()}@example.test`, displayName: 'Matrix Inv' })).body;
+    b.invitationId = inv.id;
+    const role = (await post('/api/v1/admin/roles', tokenB, { code: `MROLE_${Date.now().toString().slice(-5)}`, name: 'Matrix Role' })).body;
+    b.roleId = role.id;
+    b.targetUserId = userBId;
   });
 
   afterAll(async () => { await app?.close(); await owner?.end(); });
@@ -386,6 +395,24 @@ describe('Slice A exhaustive runtime security matrix', () => {
     c.push(get('GET /api/v1/reports/transfer-discrepancies', () => '/api/v1/reports/transfer-discrepancies', 'list'));
     c.push(get('GET /api/v1/reports/returns-summary', () => '/api/v1/reports/returns-summary', 'list'));
     c.push(get('GET /api/v1/reports/expiring-lots', () => '/api/v1/reports/expiring-lots', 'list'));
+    // Slice G admin
+    c.push(get('GET /api/v1/admin/users', () => '/api/v1/admin/users', 'list'));
+    c.push(get('GET /api/v1/admin/users/:id', (ids) => `/api/v1/admin/users/${ids.targetUserId}`, 'path-resource'));
+    c.push(post('POST /api/v1/admin/users/invite', '/api/v1/admin/users/invite', () => ({ email: `mx-${Date.now()}-${Math.random().toString(16).slice(2)}@example.test`, displayName: 'MX' }), 'no-resource'));
+    c.push(get('GET /api/v1/admin/invitations', () => '/api/v1/admin/invitations', 'list'));
+    c.push(post('POST /api/v1/admin/invitations/:id/revoke', (ids) => `/api/v1/admin/invitations/${ids.invitationId}/revoke`, () => ({}), 'path-resource'));
+    c.push(post('POST /api/v1/admin/users/:id/deactivate', (ids) => `/api/v1/admin/users/${ids.targetUserId}/deactivate`, () => ({}), 'path-resource'));
+    c.push(post('POST /api/v1/admin/users/:id/reactivate', (ids) => `/api/v1/admin/users/${ids.targetUserId}/reactivate`, () => ({}), 'path-resource'));
+    c.push(post('POST /api/v1/admin/users/:id/roles/assign', (ids) => `/api/v1/admin/users/${ids.targetUserId}/roles/assign`, (ids) => ({ roleId: ids.roleId }), 'path-resource'));
+    c.push(post('POST /api/v1/admin/users/:id/roles/remove', (ids) => `/api/v1/admin/users/${ids.targetUserId}/roles/remove`, (ids) => ({ roleId: ids.roleId }), 'path-resource'));
+    c.push(get('GET /api/v1/admin/roles', () => '/api/v1/admin/roles', 'list'));
+    c.push(post('POST /api/v1/admin/roles', '/api/v1/admin/roles', () => ({ code: `MR${Date.now().toString().slice(-6)}`, name: 'MR' }), 'no-resource'));
+    c.push(post('POST /api/v1/admin/roles/:id/update', (ids) => `/api/v1/admin/roles/${ids.roleId}/update`, () => ({ name: 'Updated' }), 'path-resource'));
+    c.push(post('POST /api/v1/admin/roles/:id/delete', (ids) => `/api/v1/admin/roles/${ids.roleId}/delete`, () => ({}), 'path-resource'));
+    c.push(post('POST /api/v1/admin/roles/:id/permissions/grant', (ids) => `/api/v1/admin/roles/${ids.roleId}/permissions/grant`, () => ({ permissionCode: 'products.read' }), 'path-resource'));
+    c.push(post('POST /api/v1/admin/roles/:id/permissions/revoke', (ids) => `/api/v1/admin/roles/${ids.roleId}/permissions/revoke`, () => ({ permissionCode: 'products.read' }), 'path-resource'));
+    c.push(get('GET /api/v1/admin/audit-logs', () => '/api/v1/admin/audit-logs', 'list'));
+    c.push({ key: 'POST /api/v1/admin/invitations/accept', crossTenant: 'public', make: (_ids) => ({ method: 'POST', path: '/api/v1/admin/invitations/accept', body: { organizationSlug: 'nope', token: 'nope', password: 'TestPassword123!' }, idempotent: true }) });
     return c;
   }
   const allCases = cases();

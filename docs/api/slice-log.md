@@ -237,3 +237,10 @@
 - Security: inventory.read/inventory.create_movement, tenant-scoped 404, idempotency required/mismatch handled.
 - Evidence (stockflow_test, db name verified): prepare-test-db PASS (15 migrations); tsc PASS; f-transfer-orders 1/3 PASS; f-transfer-orders-extended 1/7 PASS; s2-runtime-security-matrix 1/5 PASS (123 routes); s1-security-route-audit PASS; contract-api PASS. OpenAPI regenerated (123 ops / 71 schemas).
 - Known limitation: dispatch/receipt operate on non-serial lines (post_stock_movement enforces serial rules); no dedicated transfer-order serial selection surface added.
+
+### Slice G - Tenant org admin (this session, in progress/complete)
+- Additive migration `20261221210000_g_tenant_org_admin`: UserInvitation table; idempotency op check extended for admin ops; DB functions (SECURITY DEFINER, search_path pinned, REVOKE PUBLIC/GRANT stockflow_runtime, in-DB permission+tenant checks, idempotency claim/complete) for invite/revoke/accept, deactivate/reactivate, create/update/delete role, grant/revoke permission, assign/remove role; last-ORG_ADMIN protection.
+- API: /api/v1/admin/users (list/get), invite, invitations list/revoke, accept (public), deactivate/reactivate, roles CRUD (custom roles only; system roles immutable), grant/revoke permission, assign/remove role, tenant-scoped audit-log read.
+- Security: users.read/users.manage/roles.read/roles.manage guards; tenant-scoped 404; idempotency on mutating endpoints; public invitation accept (token-hash, tenant-scoped).
+- Evidence (stockflow_test, db name verified): prepare-test-db PASS (16 migrations); tsc PASS; g-admin-smoke 1/3 PASS; targeted batch PASS (4 suites / 18 tests, exit 0) including s2-runtime-security-matrix (140 routes), s1-security-route-audit, contract-api. OpenAPI regenerated (140 ops).
+- Known limitations: platform-wide org creation remains BLOCKED (no platform auth). Invitation acceptance uses invitedByUserId as idempotency actor (no authenticated actor; NOT NULL actor constraint preserved).
