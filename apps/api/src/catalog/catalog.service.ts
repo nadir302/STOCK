@@ -123,6 +123,12 @@ export class CatalogService {
     const payloadHash = hashPayload(payload);
     try {
       return await this.prisma.$transaction(async (tx) => {
+        const baseUnit = await tx.unitOfMeasure.findFirst({ where: { id: payload.baseUnitId, organizationId: user.organizationId }, select: { id: true } });
+        if (!baseUnit) throw new AppError('RESOURCE_NOT_FOUND');
+        if (payload.categoryId) {
+          const category = await tx.productCategory.findFirst({ where: { id: payload.categoryId, organizationId: user.organizationId }, select: { id: true } });
+          if (!category) throw new AppError('RESOURCE_NOT_FOUND');
+        }
         const claim = await claimIdempotency(tx, {
           organizationId: user.organizationId,
           actorUserId: user.userId,

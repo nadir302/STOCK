@@ -30,6 +30,8 @@ export class WarehousesService {
     const payloadHash = hashPayload(payload);
     try {
       return await this.prisma.$transaction(async (tx) => {
+        const site = await tx.site.findFirst({ where: { id: payload.siteId, organizationId: user.organizationId }, select: { id: true } });
+        if (!site) throw new AppError('RESOURCE_NOT_FOUND');
         const claim = await claimIdempotency(tx, {
           organizationId: user.organizationId,
           actorUserId: user.userId,

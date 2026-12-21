@@ -43,8 +43,14 @@ export function mapDbErrorToAppError(error: unknown): AppError | null {
     cause.code ??
     (typeof e.code === 'string' && !e.code.startsWith('P') ? e.code : undefined) ??
     e.meta?.code;
+  const rawCode =
+    cause.originalCode ??
+    cause.code ??
+    (typeof e.code === 'string' ? e.code : undefined) ??
+    e.meta?.code;
   const message = cause.originalMessage ?? cause.message ?? e.message ?? '';
-  const constraint = cause.constraint ?? e.constraint ?? '';
+  const rawConstraint = cause.constraint ?? e.constraint ?? '';
+  const constraint = typeof rawConstraint === 'string' ? rawConstraint : '';
 
   if (constraint && CONSTRAINT_MAP[constraint]) {
     const m = CONSTRAINT_MAP[constraint];
@@ -71,6 +77,20 @@ export function mapDbErrorToAppError(error: unknown): AppError | null {
   // the CHECK constraint name that PostgreSQL includes in its message.
   if (pgCode === '23514' && /grn_reversal_exceeded|PurchaseOrderLine_returned_within_received_check/.test(message)) {
     return new AppError('INVALID_STATE_TRANSITION');
+  }
+
+  // Tenant-scoped resource lookups in DB functions raise 23514/P0001/23503 with a
+  // deterministic *_not_found constraint/message. Return uniform 404 to avoid
+  // cross-tenant existence leaks and satisfy the API contract.
+  const codeForNotFound = pgCode ?? rawCode;
+  const notFoundMessage = /\bnot found\b/i.test(message);
+  if ((codeForNotFound === '23514' || codeForNotFound === 'P0001') && (constraint.endsWith('_not_found') || notFoundMessage)) {
+    return new AppError('RESOURCE_NOT_FOUND');
+  }
+  // Composite FK checks in tenant-scoped DB functions surface as 23503 with our
+  // explicit "not found in organization" message.
+  if (codeForNotFound === '23503' && /not found in organization/i.test(message)) {
+    return new AppError('RESOURCE_NOT_FOUND');
   }
 
   // Explicit SQLSTATE handling (no broad message matching)
