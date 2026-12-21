@@ -251,3 +251,9 @@
 - Valuation endpoint: GET /api/v1/reports/inventory-valuation (reports.read, tenant-scoped) = onHandQuantity * averageCost.
 - Evidence (stockflow_test, db name verified): prepare-test-db PASS (17 migrations); tsc PASS; i-costing-smoke 1/1 PASS; targeted batch PASS (4 suites / 16 tests, exit 0) incl. matrix (141 routes), route-audit, contract-api. OpenAPI regenerated (141 ops).
 - LIMITATION: production consumption costing not yet stamped in DB6 production posting function (requires safe CREATE OR REPLACE of post_production_order). FIFO not implemented (by design).
+
+### Slice I - Production consumption costing (completion)
+- Additive migration `20261221223000_i_production_consumption_costing`: StockMovementCost sidecar table (append-only, org-scoped) + CREATE OR REPLACE post_production_order to stamp weighted-average consumption cost at posting time.
+- For each consumption movement: reads ProductCost (FOR UPDATE), stamps unitCost=averageCost (0 if no ProductCost row exists) and totalCost=qty*unitCost into StockMovementCost; decrements ProductCost totalQty/totalValue when cost basis exists (average unchanged). Atomic in same tx.
+- Evidence (stockflow_test, db name verified): prepare-test-db PASS (18 migrations); tsc PASS; i-production-costing 1/1 PASS; targeted batch PASS (5 suites / 17 tests, exit 0) incl. i-costing-smoke, matrix (141 routes), route-audit, contract-api.
+- Explicit assumption: missing ProductCost row => consumption cost stamped as 0 (no cost basis). This is documented; not treated as inferred business policy beyond explicit fallback.
