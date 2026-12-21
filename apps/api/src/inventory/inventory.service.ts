@@ -194,6 +194,148 @@ export class InventoryService {
     } catch (e) { mapDbError(e); }
   }
 
+  async createAdjustment(user: RequestUser, body: any, idempotencyKey: string) {
+    const payload = {
+      productId: requiredUuid(body?.productId, 'productId'),
+      warehouseId: requiredUuid(body?.warehouseId, 'warehouseId'),
+      locationId: requiredUuid(body?.locationId, 'locationId'),
+      lotId: optionalUuid(body?.lotId, 'lotId') ?? null,
+      state: (optionalString(body?.state, 'state', 30) ?? 'ON_HAND'),
+      quantityDelta: requiredDecimalString(body?.quantityDelta, 'quantityDelta'),
+      reasonCode: requiredString(body?.reasonCode, 'reasonCode', 100),
+      note: optionalString(body?.note, 'note', 2000) ?? null,
+    };
+    const hash = hashPayload(payload);
+    try {
+      const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+        SELECT public."create_stock_adjustment"(
+          ${user.organizationId}::uuid, ${user.userId}::uuid, ${'adjustment.create'}::text,
+          ${idempotencyKey}::text, ${hash}::text,
+          ${payload.productId}::uuid, ${payload.warehouseId}::uuid, ${payload.locationId}::uuid,
+          ${payload.lotId}::uuid, ${payload.state}::public."MovementState",
+          ${payload.quantityDelta}::numeric, ${payload.reasonCode}::text, ${payload.note}::text
+        ) AS id`;
+      return { id: rows[0]?.id, idempotencyKey };
+    } catch (e) { mapDbError(e); }
+  }
+  async submitAdjustment(user: RequestUser, body: any, idempotencyKey: string) {
+    const adjustmentId = requiredUuid(body?.adjustmentId, 'adjustmentId');
+    const hash = hashPayload({ adjustmentId });
+    try { const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`SELECT public."submit_stock_adjustment"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'adjustment.submit'}::text, ${idempotencyKey}::text, ${hash}::text, ${adjustmentId}::uuid) AS id`; return { id: rows[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async approveAdjustment(user: RequestUser, body: any, idempotencyKey: string) {
+    const adjustmentId = requiredUuid(body?.adjustmentId, 'adjustmentId');
+    const hash = hashPayload({ adjustmentId });
+    try { const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`SELECT public."approve_stock_adjustment"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'adjustment.approve'}::text, ${idempotencyKey}::text, ${hash}::text, ${adjustmentId}::uuid) AS id`; return { id: rows[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async rejectAdjustment(user: RequestUser, body: any, idempotencyKey: string) {
+    const adjustmentId = requiredUuid(body?.adjustmentId, 'adjustmentId');
+    const hash = hashPayload({ adjustmentId });
+    try { const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`SELECT public."reject_stock_adjustment"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'adjustment.reject'}::text, ${idempotencyKey}::text, ${hash}::text, ${adjustmentId}::uuid) AS id`; return { id: rows[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async postAdjustment(user: RequestUser, body: any, idempotencyKey: string) {
+    const adjustmentId = requiredUuid(body?.adjustmentId, 'adjustmentId');
+    const hash = hashPayload({ adjustmentId });
+    try { const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`SELECT public."post_stock_adjustment"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'adjustment.post'}::text, ${idempotencyKey}::text, ${hash}::text, ${adjustmentId}::uuid) AS id`; return { id: rows[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+
+  async createInventoryCount(user: RequestUser, body: any, idempotencyKey: string) {
+    const warehouseId = requiredUuid(body?.warehouseId, 'warehouseId');
+    const hash = hashPayload({ warehouseId });
+    try { const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`SELECT public."create_inventory_count"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'count.create'}::text, ${idempotencyKey}::text, ${hash}::text, ${warehouseId}::uuid) AS id`; return { id: rows[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async addInventoryCountLine(user: RequestUser, body: any, idempotencyKey: string) {
+    const payload = {
+      countId: requiredUuid(body?.countId, 'countId'),
+      productId: requiredUuid(body?.productId, 'productId'),
+      locationId: requiredUuid(body?.locationId, 'locationId'),
+      lotId: optionalUuid(body?.lotId, 'lotId') ?? null,
+      bucket: (optionalString(body?.bucket, 'bucket', 30) ?? 'UNQUARANTINED'),
+      expectedQuantity: requiredDecimalString(body?.expectedQuantity ?? '0', 'expectedQuantity'),
+    };
+    const hash = hashPayload(payload);
+    try {
+      const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+        SELECT public."add_inventory_count_line"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'count.add_line'}::text, ${idempotencyKey}::text, ${hash}::text,
+          ${payload.countId}::uuid, ${payload.productId}::uuid, ${payload.locationId}::uuid, ${payload.lotId}::uuid, ${payload.bucket}::public."CountBucket", ${payload.expectedQuantity}::numeric) AS id`;
+      return { id: rows[0]?.id, idempotencyKey };
+    } catch (e) { mapDbError(e); }
+  }
+  async recordInventoryCountLine(user: RequestUser, body: any, idempotencyKey: string) {
+    const countLineId = requiredUuid(body?.countLineId, 'countLineId');
+    const countedQuantity = requiredDecimalString(body?.countedQuantity, 'countedQuantity');
+    const hash = hashPayload({ countLineId, countedQuantity });
+    try { const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`SELECT public."record_inventory_count_line"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'count.record'}::text, ${idempotencyKey}::text, ${hash}::text, ${countLineId}::uuid, ${countedQuantity}::numeric) AS id`; return { id: rows[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async submitInventoryCount(user: RequestUser, body: any, idempotencyKey: string) {
+    const countId = requiredUuid(body?.countId, 'countId');
+    const hash = hashPayload({ countId });
+    try { const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`SELECT public."submit_inventory_count"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'count.submit'}::text, ${idempotencyKey}::text, ${hash}::text, ${countId}::uuid) AS id`; return { id: rows[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async approveInventoryCount(user: RequestUser, body: any, idempotencyKey: string) {
+    const countId = requiredUuid(body?.countId, 'countId');
+    const hash = hashPayload({ countId });
+    try { const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`SELECT public."approve_inventory_count"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'count.approve'}::text, ${idempotencyKey}::text, ${hash}::text, ${countId}::uuid) AS id`; return { id: rows[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async postInventoryCount(user: RequestUser, body: any, idempotencyKey: string) {
+    const countId = requiredUuid(body?.countId, 'countId');
+    const hash = hashPayload({ countId });
+    try { const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`SELECT public."post_inventory_count"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'count.post'}::text, ${idempotencyKey}::text, ${hash}::text, ${countId}::uuid) AS id`; return { id: rows[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+
+  async createTransferDiscrepancy(user: RequestUser, body: any, idempotencyKey: string) {
+    const payload = {
+      transferGroupId: requiredUuid(body?.transferGroupId, 'transferGroupId'),
+      productId: requiredUuid(body?.productId, 'productId'),
+      lotId: optionalUuid(body?.lotId, 'lotId') ?? null,
+      quantity: requiredDecimalString(body?.quantity, 'quantity'),
+      resolutionNote: optionalString(body?.resolutionNote, 'resolutionNote', 2000) ?? null,
+    };
+    const hash = hashPayload(payload);
+    try {
+      const exists = await this.prisma.$queryRaw<Array<{ ok: boolean }>>`
+        SELECT EXISTS(
+          SELECT 1 FROM "StockMovement"
+          WHERE "organizationId" = ${user.organizationId}::uuid AND "transferGroupId" = ${payload.transferGroupId}::uuid
+        ) AS ok`;
+      if (!exists[0]?.ok) throw new AppError('RESOURCE_NOT_FOUND');
+      const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+        SELECT public."create_transfer_discrepancy"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'discrepancy.create'}::text, ${idempotencyKey}::text, ${hash}::text,
+          ${payload.transferGroupId}::uuid, ${payload.productId}::uuid, ${payload.lotId}::uuid, ${payload.quantity}::numeric, ${payload.resolutionNote}::text) AS id`;
+      return { id: rows[0]?.id, idempotencyKey };
+    } catch (e) { mapDbError(e); }
+  }
+  async approveTransferDiscrepancy(user: RequestUser, body: any, idempotencyKey: string) {
+    const discrepancyId = requiredUuid(body?.discrepancyId, 'discrepancyId');
+    const resolutionNote = optionalString(body?.resolutionNote, 'resolutionNote', 2000) ?? null;
+    const hash = hashPayload({ discrepancyId, approve: true, resolutionNote });
+    try { const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`SELECT public."decide_transfer_discrepancy"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'discrepancy.decide'}::text, ${idempotencyKey}::text, ${hash}::text, ${discrepancyId}::uuid, ${true}::boolean, ${resolutionNote}::text) AS id`; return { id: rows[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async cancelTransferDiscrepancy(user: RequestUser, body: any, idempotencyKey: string) {
+    const discrepancyId = requiredUuid(body?.discrepancyId, 'discrepancyId');
+    const hash = hashPayload({ discrepancyId });
+    try { const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`SELECT public."cancel_transfer_discrepancy"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'discrepancy.cancel'}::text, ${idempotencyKey}::text, ${hash}::text, ${discrepancyId}::uuid) AS id`; return { id: rows[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
+  }
+  async resolveTransferDiscrepancy(user: RequestUser, body: any, idempotencyKey: string) {
+    const payload = {
+      discrepancyId: requiredUuid(body?.discrepancyId, 'discrepancyId'),
+      resolutionKind: requiredString(body?.resolutionKind, 'resolutionKind', 20),
+      quantity: requiredDecimalString(body?.quantity, 'quantity'),
+      destinationLocationId: optionalUuid(body?.destinationLocationId, 'destinationLocationId') ?? null,
+      destinationState: (optionalString(body?.destinationState, 'destinationState', 30) ?? 'ON_HAND'),
+      note: optionalString(body?.note, 'note', 2000) ?? null,
+    };
+    const hash = hashPayload(payload);
+    try {
+      const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+        SELECT public."resolve_transfer_discrepancy"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'discrepancy.resolve'}::text, ${idempotencyKey}::text, ${hash}::text,
+          ${payload.discrepancyId}::uuid, ${payload.resolutionKind}::text, ${payload.quantity}::numeric,
+          ${payload.destinationLocationId}::uuid, ${payload.destinationState}::public."MovementState", ${payload.note}::text) AS id`;
+      return { id: rows[0]?.id, idempotencyKey };
+    } catch (e) { mapDbError(e); }
+  }
+
+
   async reconcile(user: RequestUser) {
     try {
       const rows = await this.prisma.$queryRaw<any[]>`

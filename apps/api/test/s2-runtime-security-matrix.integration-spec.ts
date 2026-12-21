@@ -61,7 +61,7 @@ function collectRoutes(): RouteMeta[] {
 }
 
 const ALL_PERMS = [
-  'products.read','products.manage','warehouses.read','warehouses.manage','inventory.read','inventory.create_movement','inventory.manage_reservations',
+  'products.read','products.manage','warehouses.read','warehouses.manage','inventory.read','inventory.create_movement','inventory.manage_reservations','inventory.adjust','inventory.approve_adjustment','inventory.count',
   'purchasing.read','purchasing.manage_supplier','purchasing.create_po','purchasing.approve_po','purchasing.receive_po','purchasing.cancel_po',
   'sales.read','sales.manage_customer','sales.create_order','sales.approve_order','sales.ship','sales.cancel_order',
   'manufacturing.read','manufacturing.manage_bom','manufacturing.manage_production',
@@ -197,6 +197,19 @@ describe('Slice A exhaustive runtime security matrix', () => {
     b.transferGroupId = randomUUID();
     await post('/api/v1/inventory/movements/post', tokenB, { movementType: 'TRANSFER_OUT', quantity: '1', productId: b.productId, sourceWarehouseId: b.warehouseId, sourceLocationId: b.locationId, sourceState: 'ON_HAND', transferGroupId: b.transferGroupId });
     await post('/api/v1/inventory/movements/post', tokenB, { movementType: 'TRANSFER_IN', quantity: '1', productId: b.productId, destinationWarehouseId: b.warehouseId, destinationLocationId: b.locationId, destinationState: 'ON_HAND', transferGroupId: b.transferGroupId });
+
+    // DB-3b adjustment/count/discrepancy resources
+    const adj = (await post('/api/v1/inventory/adjustments', tokenB, { productId: b.productId, warehouseId: b.warehouseId, locationId: b.locationId, quantityDelta: '1', reasonCode: 'COUNT' })).body;
+    b.adjustmentId = adj.id;
+    const cnt = (await post('/api/v1/inventory/counts', tokenB, { warehouseId: b.warehouseId })).body;
+    b.countId = cnt.id;
+    const cntLine = (await post('/api/v1/inventory/counts/lines', tokenB, { countId: b.countId, productId: b.productId, locationId: b.locationId, expectedQuantity: '0' })).body;
+    b.countLineId = cntLine.id;
+    // discrepancy needs transfer residue: create a separate OUT-only group
+    b.discrepancyGroupId = randomUUID();
+    await post('/api/v1/inventory/movements/post', tokenB, { movementType: 'TRANSFER_OUT', quantity: '1', productId: b.productId, sourceWarehouseId: b.warehouseId, sourceLocationId: b.locationId, sourceState: 'ON_HAND', transferGroupId: b.discrepancyGroupId });
+    const disc = (await post('/api/v1/inventory/transfer-discrepancies', tokenB, { transferGroupId: b.discrepancyGroupId, productId: b.productId, quantity: '1' })).body;
+    b.discrepancyId = disc.id;
   });
 
   afterAll(async () => { await app?.close(); await owner?.end(); });
@@ -255,6 +268,23 @@ describe('Slice A exhaustive runtime security matrix', () => {
     c.push(post('POST /api/v1/inventory/reservations/consume', '/api/v1/inventory/reservations/consume', (ids) => ({ reservationId: ids.reservationId, quantity: '1' })));
     c.push(post('POST /api/v1/inventory/reservations/release', '/api/v1/inventory/reservations/release', (ids) => ({ reservationId: ids.reservationId })));
     c.push({ key: 'POST /api/v1/inventory/reservations/expire', crossTenant: 'no-resource', make: () => ({ method: 'POST', path: '/api/v1/inventory/reservations/expire', body: {}, idempotent: true }) });
+
+    // DB-3b adjustments/counts/discrepancies
+    c.push(post('POST /api/v1/inventory/adjustments', '/api/v1/inventory/adjustments', (ids) => ({ productId: ids.productId, warehouseId: ids.warehouseId, locationId: ids.locationId, quantityDelta: '1', reasonCode: 'COUNT' })));
+    c.push(post('POST /api/v1/inventory/adjustments/submit', '/api/v1/inventory/adjustments/submit', (ids) => ({ adjustmentId: ids.adjustmentId })));
+    c.push(post('POST /api/v1/inventory/adjustments/approve', '/api/v1/inventory/adjustments/approve', (ids) => ({ adjustmentId: ids.adjustmentId })));
+    c.push(post('POST /api/v1/inventory/adjustments/reject', '/api/v1/inventory/adjustments/reject', (ids) => ({ adjustmentId: ids.adjustmentId })));
+    c.push(post('POST /api/v1/inventory/adjustments/post', '/api/v1/inventory/adjustments/post', (ids) => ({ adjustmentId: ids.adjustmentId })));
+    c.push(post('POST /api/v1/inventory/counts', '/api/v1/inventory/counts', (ids) => ({ warehouseId: ids.warehouseId })));
+    c.push(post('POST /api/v1/inventory/counts/lines', '/api/v1/inventory/counts/lines', (ids) => ({ countId: ids.countId, productId: ids.productId, locationId: ids.locationId, expectedQuantity: '0' })));
+    c.push(post('POST /api/v1/inventory/counts/lines/record', '/api/v1/inventory/counts/lines/record', (ids) => ({ countLineId: ids.countLineId, countedQuantity: '1' })));
+    c.push(post('POST /api/v1/inventory/counts/submit', '/api/v1/inventory/counts/submit', (ids) => ({ countId: ids.countId })));
+    c.push(post('POST /api/v1/inventory/counts/approve', '/api/v1/inventory/counts/approve', (ids) => ({ countId: ids.countId })));
+    c.push(post('POST /api/v1/inventory/counts/post', '/api/v1/inventory/counts/post', (ids) => ({ countId: ids.countId })));
+    c.push(post('POST /api/v1/inventory/transfer-discrepancies', '/api/v1/inventory/transfer-discrepancies', (ids) => ({ transferGroupId: ids.transferGroupId, productId: ids.productId, quantity: '1' })));
+    c.push(post('POST /api/v1/inventory/transfer-discrepancies/approve', '/api/v1/inventory/transfer-discrepancies/approve', (ids) => ({ discrepancyId: ids.discrepancyId })));
+    c.push(post('POST /api/v1/inventory/transfer-discrepancies/cancel', '/api/v1/inventory/transfer-discrepancies/cancel', (ids) => ({ discrepancyId: ids.discrepancyId })));
+    c.push(post('POST /api/v1/inventory/transfer-discrepancies/resolve', '/api/v1/inventory/transfer-discrepancies/resolve', (ids) => ({ discrepancyId: ids.discrepancyId, resolutionKind: 'WRITE_OFF', quantity: '1' })));
 
     // Manufacturing
     c.push(get('GET /api/v1/manufacturing/boms', () => '/api/v1/manufacturing/boms'));

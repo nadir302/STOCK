@@ -50,7 +50,11 @@ export function mapDbErrorToAppError(error: unknown): AppError | null {
     e.meta?.code;
   const message = cause.originalMessage ?? cause.message ?? e.message ?? '';
   const rawConstraint = cause.constraint ?? e.constraint ?? '';
-  const constraint = typeof rawConstraint === 'string' ? rawConstraint : '';
+  const constraint = typeof rawConstraint === 'string'
+    ? rawConstraint
+    : (rawConstraint && typeof rawConstraint === 'object' && typeof (rawConstraint as { index?: unknown }).index === 'string')
+      ? (rawConstraint as { index: string }).index
+      : '';
 
   if (constraint && CONSTRAINT_MAP[constraint]) {
     const m = CONSTRAINT_MAP[constraint];
@@ -88,8 +92,9 @@ export function mapDbErrorToAppError(error: unknown): AppError | null {
     return new AppError('RESOURCE_NOT_FOUND');
   }
   // Composite FK checks in tenant-scoped DB functions surface as 23503 with our
-  // explicit "not found in organization" message.
-  if (codeForNotFound === '23503' && /not found in organization/i.test(message)) {
+  // explicit "not found in organization" message, or as tenant-composite FK
+  // violations (constraint/index contains organizationId).
+  if (codeForNotFound === '23503' && (/not found in organization/i.test(message) || /organizationId/i.test(constraint))) {
     return new AppError('RESOURCE_NOT_FOUND');
   }
 
@@ -120,3 +125,5 @@ export function mapDbError(error: unknown): never {
   if (error instanceof HttpException) throw error;
   throw new AppError('INTERNAL_ERROR');
 }
+
+
