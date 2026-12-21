@@ -41,9 +41,22 @@ All errors return:
 { "items": [ ... ], "nextCursor": "<id>|null" }
 ```
 - Query: `limit` (integer 1..200, default 50), `cursor` (UUID).
-- Invalid cursor/limit: `400 VALIDATION_FAILED`.
-- Catalog/warehouse simple list endpoints currently return arrays (no cursor pagination yet) — contract decision pending.
+- Invalid cursor/limit: `400 VALIDATION_FAILED` (service-level parse; supply-chain lists additionally reject unknown query fields at the route DTO layer).
+- Catalog/warehouse simple list endpoints (`GET /units`, `/categories`, `/products`, `/warehouses`, `/locations`) still return raw arrays. Consumer audit (2026-12-21): `apps/web` contains only package/README placeholder files and no in-repo API consumers; existing backend tests create catalog/warehouse records but do not assert a paged envelope. Decision: keep raw arrays to avoid a silent breaking contract change; pagination envelope for these routes remains a pending product decision.
 
-## Known S1 gaps
-- Many controllers accept `any` bodies; validation is enforced in services/DTOs inconsistently. Global ValidationPipe whitelist is not enabled (would break untyped DTO routes).
-- OpenAPI machine-readable spec not generated.
+## Machine-readable specification
+- OpenAPI 3.0.3: `docs/api/openapi.json` (71 operations, generated from controller/DTO metadata).
+- Regenerate from `apps/api`: `node scripts/generate-openapi.mjs` (or `pnpm openapi:generate`).
+- Drift guard: `apps/api/test/openapi-contract.integration-spec.ts` compares spec paths/methods against registered NestJS routes and checks key DTO/idempotency/auth metadata.
+
+## Validation (current)
+- All controller write bodies and supply-chain list queries are typed DTOs with route-level `ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })`.
+- Global pipe remains `whitelist: false` by design (login body handled by service, legacy list DTOs validated by service helpers); do not enable global whitelist without a repo-wide compatibility audit.
+- Quantities/amounts are decimal strings (`max 12 integer + 6 fractional digits`, no exponent/JS float) matching `Decimal(18,6)`.
+
+## Known gaps
+- No pagination envelope on catalog/warehouse lists (decision pending, see above).
+- No global strict ValidationPipe (per-route strictness only).
+- Legacy inventory/manufacturing list DTOs lack `@IsInt/@Min/@Max` decorators (service `parseCursorPagination` enforces bounds).
+- Missing business modules: Quality, Finance/Costing, Analytics/AI, Transportation/Delivery (see `docs/backend/MASTER_BACKEND_GAP_AUDIT.md`).
+- Warehouse Transfers / Organization Admin are explicitly unauthorized/blocked (`wip-unauthorized`), not part of current backend surface.

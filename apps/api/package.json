@@ -19,6 +19,7 @@
     "db:migrate:dev": "node scripts/migrate-dev.mjs",
     "db:generate-migration": "node scripts/generate-migration.mjs",
     "db:status": "prisma migrate status",
+    "openapi:generate": "node scripts/generate-openapi.mjs",
     "test": "pnpm prisma:generate && node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand",
     "test:integration": "node scripts/prepare-test-db.mjs && node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config ./jest.integration.config.cjs --runInBand"
   },

@@ -1,0 +1,136 @@
+/**
+ * Phase 1B: machine-readable OpenAPI drift checks.
+ * Compares docs/api/openapi.json against the NestJS controller metadata.
+ * No database access required.
+ */
+// @ts-ignore
+import { describe, expect, it } from '@jest/globals';
+import 'reflect-metadata';
+import fs from 'node:fs';
+import path from 'node:path';
+import { RequestMethod } from '@nestjs/common';
+import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
+import { AuthController } from '../src/auth/auth.controller.js';
+import { CatalogController } from '../src/catalog/catalog.controller.js';
+import { HealthController } from '../src/health/health.controller.js';
+import { InventoryController } from '../src/inventory/inventory.controller.js';
+import { ManufacturingController } from '../src/operations/manufacturing.controller.js';
+import { SupplyChainController } from '../src/operations/supply-chain.controller.js';
+import { WarehousesController } from '../src/warehouses/warehouses.controller.js';
+
+describe('Phase 1B OpenAPI contract drift', () => {
+  const specPath = path.resolve(process.cwd(), '..', '..', 'docs', 'api', 'openapi.json');
+  const spec = JSON.parse(fs.readFileSync(specPath, 'utf8')) as any;
+
+  function controllerRoutes(): string[] {
+    const controllers = [
+      AuthController, HealthController, CatalogController, WarehousesController,
+      InventoryController, ManufacturingController, SupplyChainController,
+    ];
+    const routes: string[] = [];
+    for (const ctrl of controllers) {
+      const ctor = ctrl as unknown as { prototype: Record<string, unknown> };
+      const prefix = Reflect.getMetadata(PATH_METADATA, ctrl) ?? '';
+      const proto = ctor.prototype;
+      for (const name of Object.getOwnPropertyNames(proto)) {
+        if (name === 'constructor') continue;
+        const handler = proto[name];
+        if (typeof handler !== 'function') continue;
+        const methodPath = Reflect.getMetadata(PATH_METADATA, handler);
+        const methodCode = Reflect.getMetadata(METHOD_METADATA, handler);
+        if (methodPath === undefined || methodCode === undefined) continue;
+        const segments = ['api/v1', String(prefix), String(methodPath)]
+          .flatMap((part) => part.split('/'))
+          .filter(Boolean);
+        const fullPath = `/${segments.join('/')}`;
+        const method = String(RequestMethod[methodCode as number]).toUpperCase();
+        routes.push(`${method} ${fullPath}`);
+      }
+    }
+    return routes.sort();
+  }
+
+  function specOperations(): string[] {
+    const ops: string[] = [];
+    for (const [p, item] of Object.entries(spec.paths as Record<string, any>)) {
+      for (const method of Object.keys(item)) {
+        if (['parameters', 'summary', 'description'].includes(method)) continue;
+        ops.push(`${method.toUpperCase()} ${p}`);
+      }
+    }
+    return ops.sort();
+  }
+
+  function collectRefs(node: unknown, refs: string[] = []): string[] {
+    if (!node || typeof node !== 'object') return refs;
+    if (Array.isArray(node)) {
+      for (const v of node) collectRefs(v, refs);
+      return refs;
+    }
+    for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+      if (k === '$ref' && typeof v === 'string') refs.push(v);
+      else collectRefs(v, refs);
+    }
+    return refs;
+  }
+
+  it('covers exactly the registered controller routes (no missing/extra operations)', () => {
+    expect(spec.openapi).toBe('3.0.3');
+    const actual = controllerRoutes();
+    expect(actual.length).toBeGreaterThan(60);
+    expect(specOperations()).toEqual(actual);
+  });
+
+  it('all $ref targets resolve and referenced schemas have properties', () => {
+    for (const ref of collectRefs(spec)) {
+      expect(ref.startsWith('#/components/schemas/')).toBe(true);
+      const name = ref.split('/').pop() as string;
+      expect(spec.components.schemas[name]).toBeDefined();
+    }
+    for (const [p, item] of Object.entries(spec.paths as Record<string, any>)) {
+      for (const [method, op] of Object.entries(item) as Array<[string, any]>) {
+        if (!op.requestBody) continue;
+        const bodyRef = op.requestBody.content['application/json'].schema.$ref as string;
+        const schema = spec.components.schemas[bodyRef.split('/').pop() as string];
+        expect(schema).toBeDefined();
+        expect(Object.keys(schema.properties ?? {}).length).toBeGreaterThan(0);
+        // every POST route is expected to have a typed request body
+        expect(method).toBe('post');
+        expect(p).toBeTruthy();
+      }
+    }
+  });
+
+  it('encodes key DTO constraints, idempotency headers and auth', () => {
+    const s = spec.components.schemas;
+    expect(s.CreateSalesOrderDto.required).toEqual(expect.arrayContaining(['customerId', 'soNumber', 'lines']));
+    expect(s.SalesOrderLineDto.required).toEqual(expect.arrayContaining(['productId', 'orderedQuantity', 'sourceWarehouseId', 'sourceStorageLocationId']));
+    expect(s.RecordGoodsReceiptLineDto.properties.destinationState).toMatchObject({ type: 'string', enum: ['ON_HAND', 'QUARANTINED'] });
+    expect(s.ListSupplyChainQuery.properties.limit).toMatchObject({ type: 'integer', minimum: 1, maximum: 200 });
+    expect(s.RecordShipmentLineDto.properties.serialIds).toMatchObject({ type: 'array' });
+    expect(s.CreateSupplierDto.additionalProperties).toBe(false);
+
+    const createShipment = spec.paths['/api/v1/sales-shipments'].post;
+    expect(createShipment['x-idempotency-required']).toBe(true);
+    expect(createShipment.parameters).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: 'Idempotency-Key', in: 'header', required: true }),
+    ]));
+    expect(createShipment.security).toEqual([{ bearerAuth: [] }]);
+    expect(createShipment.requestBody.content['application/json'].schema.$ref).toBe('#/components/schemas/CreateSalesShipmentDto');
+
+    const listSuppliers = spec.paths['/api/v1/suppliers'].get;
+    expect(listSuppliers.parameters).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: 'cursor', in: 'query' }),
+      expect.objectContaining({ name: 'limit', in: 'query' }),
+    ]));
+    expect(listSuppliers.responses['200'].content['application/json'].schema.$ref).toBe('#/components/schemas/PaginatedEnvelope');
+
+    const login = spec.paths['/api/v1/auth/login'].post;
+    expect(login.security).toEqual([]);
+    expect(login.responses['429']).toBeDefined();
+    expect(login.requestBody.content['application/json'].schema.$ref).toBe('#/components/schemas/LoginDto');
+
+    const health = spec.paths['/api/v1/health'].get;
+    expect(health.security).toEqual([]);
+  });
+});
