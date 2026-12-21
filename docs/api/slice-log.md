@@ -244,3 +244,10 @@
 - Security: users.read/users.manage/roles.read/roles.manage guards; tenant-scoped 404; idempotency on mutating endpoints; public invitation accept (token-hash, tenant-scoped).
 - Evidence (stockflow_test, db name verified): prepare-test-db PASS (16 migrations); tsc PASS; g-admin-smoke 1/3 PASS; targeted batch PASS (4 suites / 18 tests, exit 0) including s2-runtime-security-matrix (140 routes), s1-security-route-audit, contract-api. OpenAPI regenerated (140 ops).
 - Known limitations: platform-wide org creation remains BLOCKED (no platform auth). Invitation acceptance uses invitedByUserId as idempotency actor (no authenticated actor; NOT NULL actor constraint preserved).
+
+### Slice I - Weighted-average costing (partial)
+- Additive migration `20261221220000_i_weighted_average_costing`: ProductCost table (org,product,avg/last/totalQty/totalValue), GoodsReceiptLine.unitCost, StockMovement.unitCost/totalCost columns.
+- record_goods_receipt_line accepts optional unitCost (backward compatible); post_goods_receipt computes weighted average and stamps movement cost atomically (FOR UPDATE on ProductCost). Existing no-cost behavior preserved.
+- Valuation endpoint: GET /api/v1/reports/inventory-valuation (reports.read, tenant-scoped) = onHandQuantity * averageCost.
+- Evidence (stockflow_test, db name verified): prepare-test-db PASS (17 migrations); tsc PASS; i-costing-smoke 1/1 PASS; targeted batch PASS (4 suites / 16 tests, exit 0) incl. matrix (141 routes), route-audit, contract-api. OpenAPI regenerated (141 ops).
+- LIMITATION: production consumption costing not yet stamped in DB6 production posting function (requires safe CREATE OR REPLACE of post_production_order). FIFO not implemented (by design).

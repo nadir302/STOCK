@@ -194,4 +194,26 @@ export class ReportsService {
       LIMIT ${limit}`;
     return { items: rows };
   }
+
+  async inventoryValuation(user: RequestUser, q: Record<string, unknown>) {
+    const limit = optInt(q.limit, 100, 1, 500);
+    const rows = await this.prisma.$queryRaw<Array<Record<string, unknown>>>`
+      SELECT
+        p."id" AS "productId",
+        p."sku",
+        p."name" AS "productName",
+        COALESCE(SUM(sb."onHandQuantity"), 0)::text AS "onHandQuantity",
+        COALESCE(pc."averageCost", 0)::text AS "averageCost",
+        (COALESCE(SUM(sb."onHandQuantity"), 0) * COALESCE(pc."averageCost", 0))::text AS "valuationAmount"
+      FROM "Product" p
+      LEFT JOIN "StockBalance" sb
+        ON sb."organizationId" = p."organizationId" AND sb."productId" = p."id"
+      LEFT JOIN "ProductCost" pc
+        ON pc."organizationId" = p."organizationId" AND pc."productId" = p."id"
+      WHERE p."organizationId" = ${user.organizationId}::uuid
+      GROUP BY p."id", p."sku", p."name", pc."averageCost"
+      ORDER BY p."sku" ASC
+      LIMIT ${limit}`;
+    return { items: rows };
+  }
 }

@@ -43,4 +43,8 @@ export class ReportsController {
   @Get('expiring-lots')
   @Permissions('reports.read')
   expiringLots(@CurrentUser() user: RequestUser | undefined, @Query() q: Record<string, unknown>) { return this.reports.expiringLots(requireUser(user), q); }
+
+  @Get('inventory-valuation')
+  @Permissions('reports.read')
+  inventoryValuation(@CurrentUser() user: RequestUser | undefined, @Query() q: Record<string, unknown>) { return this.reports.inventoryValuation(requireUser(user), q ?? {}); }
 }

@@ -35,6 +35,9 @@ export class RecordGoodsReceiptLineDto {
 
   @IsOptional() @IsString() @MaxLength(2000)
   note?: string | null;
+
+  @IsOptional() @IsString() @Matches(POSITIVE_DECIMAL) @MaxLength(32)
+  unitCost?: string | null;
 }
 
 export class GoodsReceiptIdDto {

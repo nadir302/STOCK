@@ -395,6 +395,7 @@ describe('Slice A exhaustive runtime security matrix', () => {
     c.push(get('GET /api/v1/reports/transfer-discrepancies', () => '/api/v1/reports/transfer-discrepancies', 'list'));
     c.push(get('GET /api/v1/reports/returns-summary', () => '/api/v1/reports/returns-summary', 'list'));
     c.push(get('GET /api/v1/reports/expiring-lots', () => '/api/v1/reports/expiring-lots', 'list'));
+    c.push(get('GET /api/v1/reports/inventory-valuation', () => '/api/v1/reports/inventory-valuation', 'list'));
     // Slice G admin
     c.push(get('GET /api/v1/admin/users', () => '/api/v1/admin/users', 'list'));
     c.push(get('GET /api/v1/admin/users/:id', (ids) => `/api/v1/admin/users/${ids.targetUserId}`, 'path-resource'));
