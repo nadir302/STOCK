@@ -219,4 +219,336 @@ export class InventoryService {
       mapDbError(e);
     }
   }
+
+  async serialGenealogy(user: RequestUser, serialId: string) {
+    try {
+      const id = requiredUuid(serialId, 'serialId');
+      const serial = await this.prisma.productSerial.findFirst({
+        where: { id, organizationId: user.organizationId },
+        select: {
+          id: true,
+          productId: true,
+          lotId: true,
+          serialNumber: true,
+          status: true,
+          createdAt: true,
+          updatedAt: true,
+          lot: { select: { id: true, productId: true, lotNumber: true, manufacturedAt: true, expiresAt: true } },
+          stockMovementLinks: {
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            select: {
+              id: true,
+              movementId: true,
+              serialStatusBefore: true,
+              serialStatusAfter: true,
+              createdAt: true,
+              movement: {
+                select: {
+                  id: true,
+                  movementType: true,
+                  quantity: true,
+                  productId: true,
+                  sourceWarehouseId: true,
+                  sourceLocationId: true,
+                  sourceLotId: true,
+                  destinationWarehouseId: true,
+                  destinationLocationId: true,
+                  destinationLotId: true,
+                  sourceState: true,
+                  destinationState: true,
+                  businessReferenceType: true,
+                  businessReferenceId: true,
+                  occurredAt: true,
+                  reversalOfMovementId: true,
+                  transferGroupId: true,
+                  productionGroupId: true,
+                },
+              },
+            },
+          },
+          goodsReceiptLineSerials: {
+            select: {
+              id: true,
+              goodsReceiptLineId: true,
+              goodsReceiptLine: {
+                select: {
+                  id: true,
+                  goodsReceiptId: true,
+                  lineNo: true,
+                  receivedQuantity: true,
+                  destinationState: true,
+                  lotId: true,
+                  movementId: true,
+                  goodsReceipt: { select: { id: true, receiptNumber: true, status: true, purchaseOrderId: true } },
+                },
+              },
+            },
+          },
+          salesShipmentLineSerials: {
+            select: {
+              id: true,
+              salesShipmentLineId: true,
+              salesShipmentLine: {
+                select: {
+                  id: true,
+                  salesShipmentId: true,
+                  lineNo: true,
+                  shippedQuantity: true,
+                  lotId: true,
+                  movementId: true,
+                  salesShipment: { select: { id: true, shipmentNumber: true, status: true, salesOrderId: true } },
+                },
+              },
+            },
+          },
+          customerReturnLineSerials: {
+            select: {
+              id: true,
+              customerReturnLineId: true,
+              customerReturnLine: {
+                select: {
+                  id: true,
+                  customerReturnId: true,
+                  lineNo: true,
+                  returnedQuantity: true,
+                  destinationState: true,
+                  lotId: true,
+                  movementId: true,
+                  customerReturn: { select: { id: true, returnNumber: true, status: true, salesOrderId: true } },
+                },
+              },
+            },
+          },
+          supplierReturnLineSerials: {
+            select: {
+              id: true,
+              supplierReturnLineId: true,
+              supplierReturnLine: {
+                select: {
+                  id: true,
+                  supplierReturnId: true,
+                  lineNo: true,
+                  returnedQuantity: true,
+                  sourceState: true,
+                  lotId: true,
+                  movementId: true,
+                  supplierReturn: { select: { id: true, returnNumber: true, status: true, purchaseOrderId: true } },
+                },
+              },
+            },
+          },
+          productionComponentSerials: {
+            select: {
+              id: true,
+              productionComponentId: true,
+              productionComponent: {
+                select: {
+                  id: true,
+                  productionOrderId: true,
+                  lineNo: true,
+                  componentProductId: true,
+                  requiredQuantity: true,
+                  lotId: true,
+                  movementId: true,
+                  productionOrder: { select: { id: true, orderNumber: true, status: true, productId: true } },
+                },
+              },
+            },
+          },
+          productionOutputSerials: {
+            select: {
+              id: true,
+              productionOrderId: true,
+              productionOrder: {
+                select: { id: true, orderNumber: true, status: true, productId: true, outputLotId: true, outputMovementId: true },
+              },
+            },
+          },
+        },
+      });
+      if (!serial) throw new AppError('RESOURCE_NOT_FOUND');
+
+      return {
+        serial: {
+          id: serial.id,
+          productId: serial.productId,
+          lotId: serial.lotId,
+          serialNumber: serial.serialNumber,
+          status: serial.status,
+          createdAt: serial.createdAt,
+          updatedAt: serial.updatedAt,
+          lot: serial.lot,
+        },
+        movements: serial.stockMovementLinks,
+        documents: {
+          goodsReceiptLines: serial.goodsReceiptLineSerials,
+          salesShipmentLines: serial.salesShipmentLineSerials,
+          customerReturnLines: serial.customerReturnLineSerials,
+          supplierReturnLines: serial.supplierReturnLineSerials,
+          productionComponents: serial.productionComponentSerials,
+          productionOutputs: serial.productionOutputSerials,
+        },
+      };
+    } catch (e) {
+      if (e instanceof AppError) throw e;
+      mapDbError(e);
+    }
+  }
+
+  async documentTraceability(user: RequestUser, rawDocumentType: string, rawDocumentId: string) {
+    try {
+      const documentType = requiredString(rawDocumentType, 'documentType', 50);
+      const id = requiredUuid(rawDocumentId, 'documentId');
+      const orgId = user.organizationId;
+
+      if (documentType === 'goods-receipt') {
+        const doc = await this.prisma.goodsReceipt.findFirst({
+          where: { id, organizationId: orgId },
+          select: {
+            id: true, purchaseOrderId: true, receiptNumber: true, status: true, note: true, createdAt: true, postedAt: true, reversedAt: true,
+            purchaseOrder: { select: { id: true, poNumber: true, supplierId: true, status: true } },
+            lines: {
+              orderBy: { lineNo: 'asc' },
+              select: {
+                id: true, lineNo: true, purchaseOrderLineId: true, receivedQuantity: true, destinationState: true, lotId: true, movementId: true, note: true,
+                lot: { select: { id: true, productId: true, lotNumber: true, expiresAt: true } },
+                movement: true,
+                serials: { select: { productSerial: { select: { id: true, productId: true, lotId: true, serialNumber: true, status: true } } } },
+              },
+            },
+          },
+        });
+        if (!doc) throw new AppError('RESOURCE_NOT_FOUND');
+        return this.buildDocumentTrace(documentType, doc, doc.lines.map((l) => ({ lot: l.lot, movement: l.movement, serials: l.serials.map((s) => s.productSerial) })));
+      }
+
+      if (documentType === 'sales-shipment') {
+        const doc = await this.prisma.salesShipment.findFirst({
+          where: { id, organizationId: orgId },
+          select: {
+            id: true, salesOrderId: true, shipmentNumber: true, status: true, note: true, createdAt: true, postedAt: true, reversedAt: true,
+            salesOrder: { select: { id: true, soNumber: true, customerId: true, status: true } },
+            lines: {
+              orderBy: { lineNo: 'asc' },
+              select: {
+                id: true, lineNo: true, salesOrderLineId: true, shippedQuantity: true, sourceState: true, lotId: true, movementId: true, note: true,
+                lot: { select: { id: true, productId: true, lotNumber: true, expiresAt: true } },
+                movement: true,
+                serials: { select: { productSerial: { select: { id: true, productId: true, lotId: true, serialNumber: true, status: true } } } },
+              },
+            },
+          },
+        });
+        if (!doc) throw new AppError('RESOURCE_NOT_FOUND');
+        return this.buildDocumentTrace(documentType, doc, doc.lines.map((l) => ({ lot: l.lot, movement: l.movement, serials: l.serials.map((s) => s.productSerial) })));
+      }
+
+      if (documentType === 'customer-return') {
+        const doc = await this.prisma.customerReturn.findFirst({
+          where: { id, organizationId: orgId },
+          select: {
+            id: true, salesOrderId: true, returnNumber: true, status: true, note: true, createdAt: true, postedAt: true, reversedAt: true,
+            salesOrder: { select: { id: true, soNumber: true, customerId: true, status: true } },
+            lines: {
+              orderBy: { lineNo: 'asc' },
+              select: {
+                id: true, lineNo: true, salesShipmentLineId: true, returnedQuantity: true, destinationState: true, lotId: true, movementId: true, note: true,
+                lot: { select: { id: true, productId: true, lotNumber: true, expiresAt: true } },
+                movement: true,
+                serials: { select: { productSerial: { select: { id: true, productId: true, lotId: true, serialNumber: true, status: true } } } },
+              },
+            },
+          },
+        });
+        if (!doc) throw new AppError('RESOURCE_NOT_FOUND');
+        return this.buildDocumentTrace(documentType, doc, doc.lines.map((l) => ({ lot: l.lot, movement: l.movement, serials: l.serials.map((s) => s.productSerial) })));
+      }
+
+      if (documentType === 'supplier-return') {
+        const doc = await this.prisma.supplierReturn.findFirst({
+          where: { id, organizationId: orgId },
+          select: {
+            id: true, purchaseOrderId: true, returnNumber: true, status: true, note: true, createdAt: true, postedAt: true, reversedAt: true,
+            purchaseOrder: { select: { id: true, poNumber: true, supplierId: true, status: true } },
+            lines: {
+              orderBy: { lineNo: 'asc' },
+              select: {
+                id: true, lineNo: true, purchaseOrderLineId: true, goodsReceiptLineId: true, returnedQuantity: true, sourceState: true, lotId: true, movementId: true, note: true,
+                lot: { select: { id: true, productId: true, lotNumber: true, expiresAt: true } },
+                movement: true,
+                serials: { select: { productSerial: { select: { id: true, productId: true, lotId: true, serialNumber: true, status: true } } } },
+              },
+            },
+          },
+        });
+        if (!doc) throw new AppError('RESOURCE_NOT_FOUND');
+        return this.buildDocumentTrace(documentType, doc, doc.lines.map((l) => ({ lot: l.lot, movement: l.movement, serials: l.serials.map((s) => s.productSerial) })));
+      }
+
+      if (documentType === 'production-order') {
+        const doc = await this.prisma.productionOrder.findFirst({
+          where: { id, organizationId: orgId },
+          select: {
+            id: true, orderNumber: true, billOfMaterialId: true, productId: true, outputQuantity: true, productionGroupId: true,
+            destinationWarehouseId: true, destinationLocationId: true, outputLotId: true, destinationState: true, status: true,
+            outputMovementId: true, note: true, createdAt: true, postedAt: true, reversedAt: true,
+            outputLot: { select: { id: true, productId: true, lotNumber: true, expiresAt: true } },
+            outputMovement: true,
+            outputSerials: { select: { productSerial: { select: { id: true, productId: true, lotId: true, serialNumber: true, status: true } } } },
+            components: {
+              orderBy: { lineNo: 'asc' },
+              select: {
+                id: true, lineNo: true, componentProductId: true, requiredQuantity: true, lotId: true, movementId: true,
+                lot: { select: { id: true, productId: true, lotNumber: true, expiresAt: true } },
+                movement: true,
+                serials: { select: { productSerial: { select: { id: true, productId: true, lotId: true, serialNumber: true, status: true } } } },
+              },
+            },
+          },
+        });
+        if (!doc) throw new AppError('RESOURCE_NOT_FOUND');
+        const flattened = [
+          { lot: doc.outputLot, movement: doc.outputMovement, serials: doc.outputSerials.map((s) => s.productSerial) },
+          ...doc.components.map((c) => ({ lot: c.lot, movement: c.movement, serials: c.serials.map((s) => s.productSerial) })),
+        ];
+        return this.buildDocumentTrace(documentType, doc, flattened);
+      }
+
+      throw new AppError('VALIDATION_FAILED', {
+        message: 'Invalid documentType',
+        details: { field: 'documentType', allowed: ['goods-receipt', 'sales-shipment', 'customer-return', 'supplier-return', 'production-order'] },
+      });
+    } catch (e) {
+      if (e instanceof AppError) throw e;
+      mapDbError(e);
+    }
+  }
+
+  private buildDocumentTrace(
+    documentType: string,
+    document: unknown,
+    entries: Array<{ lot: unknown; movement: unknown; serials: unknown[] }>,
+  ) {
+    const lots = new Map<string, unknown>();
+    const serials = new Map<string, unknown>();
+    const movements = new Map<string, unknown>();
+    for (const entry of entries) {
+      if (entry.lot && typeof entry.lot === 'object' && 'id' in entry.lot) {
+        lots.set(String((entry.lot as { id: string }).id), entry.lot);
+      }
+      if (entry.movement && typeof entry.movement === 'object' && 'id' in entry.movement) {
+        movements.set(String((entry.movement as { id: string }).id), entry.movement);
+      }
+      for (const s of entry.serials) {
+        if (s && typeof s === 'object' && 'id' in s) serials.set(String((s as { id: string }).id), s);
+      }
+    }
+    return {
+      documentType,
+      document,
+      lots: [...lots.values()],
+      serials: [...serials.values()],
+      movements: [...movements.values()],
+    };
+  }
 }

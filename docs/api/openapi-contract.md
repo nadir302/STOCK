@@ -45,9 +45,15 @@ All errors return:
 - Catalog/warehouse simple list endpoints (`GET /units`, `/categories`, `/products`, `/warehouses`, `/locations`) still return raw arrays. Consumer audit (2026-12-21): `apps/web` contains only package/README placeholder files and no in-repo API consumers; existing backend tests create catalog/warehouse records but do not assert a paged envelope. Decision: keep raw arrays to avoid a silent breaking contract change; pagination envelope for these routes remains a pending product decision.
 
 ## Machine-readable specification
-- OpenAPI 3.0.3: `docs/api/openapi.json` (71 operations, generated from controller/DTO metadata).
+- OpenAPI 3.0.3: `docs/api/openapi.json` (73 operations, generated from controller/DTO metadata).
 - Regenerate from `apps/api`: `node scripts/generate-openapi.mjs` (or `pnpm openapi:generate`).
 - Drift guard: `apps/api/test/openapi-contract.integration-spec.ts` compares spec paths/methods against registered NestJS routes and checks key DTO/idempotency/auth metadata.
+
+## Traceability
+- `GET /api/v1/inventory/lots/:lotId/genealogy` (permission `inventory.read`): lot header plus upstream/downstream movements and document line links.
+- `GET /api/v1/inventory/serials/:serialId/genealogy` (permission `inventory.read`): serial header, chronological movement/status links, and linked receipt/shipment/return/production document lines.
+- `GET /api/v1/inventory/traceability/:documentType/:documentId` (permission `inventory.read`): document -> unique lots, serials and movements. Allowed `documentType`: `goods-receipt`, `sales-shipment`, `customer-return`, `supplier-return`, `production-order`.
+- All traceability routes are tenant-scoped and return `404 RESOURCE_NOT_FOUND` for another tenant's records; invalid UUID/type returns `400 VALIDATION_FAILED`.
 
 ## Validation (current)
 - All controller write bodies and supply-chain list queries are typed DTOs with route-level `ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })`.

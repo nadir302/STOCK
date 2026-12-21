@@ -61,6 +61,22 @@ export class InventoryController {
     return this.inventory.lotGenealogy(requireUser(user), lotId);
   }
 
+  @Get('serials/:serialId/genealogy')
+  @Permissions('inventory.read')
+  serialGenealogy(@CurrentUser() user: RequestUser | undefined, @Param('serialId') serialId: string) {
+    return this.inventory.serialGenealogy(requireUser(user), serialId);
+  }
+
+  @Get('traceability/:documentType/:documentId')
+  @Permissions('inventory.read')
+  documentTraceability(
+    @CurrentUser() user: RequestUser | undefined,
+    @Param('documentType') documentType: string,
+    @Param('documentId') documentId: string,
+  ) {
+    return this.inventory.documentTraceability(requireUser(user), documentType, documentId);
+  }
+
   @Post('movements/post')
   @Permissions('inventory.create_movement')
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
