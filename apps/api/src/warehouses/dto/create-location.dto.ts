@@ -3,6 +3,7 @@ import {
   IsUUID,
   IsOptional,
   Length,
+  IsIn,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 
@@ -26,11 +27,11 @@ export class CreateLocationDto {
   name: string;
 
   @IsOptional()
-  @IsString()
+  @IsIn(['STORAGE', 'RECEIVING', 'STAGING', 'DISPATCH'])
   locationType?: string;
 
   @IsOptional()
-  @IsString()
+  @IsIn(['ACTIVE', 'INACTIVE'])
   status?: string;
 }
 

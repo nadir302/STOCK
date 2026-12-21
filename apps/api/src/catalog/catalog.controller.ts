@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards, UsePipes, ValidationPipe } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { Permissions } from '../auth/permissions.decorator.js';
 import { PermissionsGuard } from '../auth/permissions.guard.js';
@@ -7,6 +7,9 @@ import type { RequestUser } from '../auth/auth.types.js';
 import { requireUser } from '../common/request-user.js';
 import { CatalogService } from './catalog.service.js';
 import { IdempotencyKey } from '../common/idempotency.js';
+import { CreateUnitDto } from './dto/create-unit.dto.js';
+import { CreateCategoryDto } from './dto/create-category.dto.js';
+import { CreateProductDto } from './dto/create-product.dto.js';
 
 @Controller()
 @UseGuards(AuthGuard, PermissionsGuard)
@@ -21,7 +24,8 @@ export class CatalogController {
 
   @Post('units')
   @Permissions('products.manage')
-  createUnit(@CurrentUser() user: RequestUser | undefined, @Body() body: any, @IdempotencyKey() idemKey: string) {
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
+  createUnit(@CurrentUser() user: RequestUser | undefined, @Body() body: CreateUnitDto, @IdempotencyKey() idemKey: string) {
     return this.catalog.createUnit(requireUser(user), body, idemKey);
   }
 
@@ -33,7 +37,8 @@ export class CatalogController {
 
   @Post('categories')
   @Permissions('products.manage')
-  createCategory(@CurrentUser() user: RequestUser | undefined, @Body() body: any, @IdempotencyKey() idemKey: string) {
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
+  createCategory(@CurrentUser() user: RequestUser | undefined, @Body() body: CreateCategoryDto, @IdempotencyKey() idemKey: string) {
     return this.catalog.createCategory(requireUser(user), body, idemKey);
   }
 
@@ -51,7 +56,8 @@ export class CatalogController {
 
   @Post('products')
   @Permissions('products.manage')
-  createProduct(@CurrentUser() user: RequestUser | undefined, @Body() body: any, @IdempotencyKey() idemKey: string) {
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
+  createProduct(@CurrentUser() user: RequestUser | undefined, @Body() body: CreateProductDto, @IdempotencyKey() idemKey: string) {
     return this.catalog.createProduct(requireUser(user), body, idemKey);
   }
 }

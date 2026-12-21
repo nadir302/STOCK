@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, UseGuards, UsePipes, ValidationPipe } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { Permissions } from '../auth/permissions.decorator.js';
 import { PermissionsGuard } from '../auth/permissions.guard.js';
@@ -7,6 +7,8 @@ import type { RequestUser } from '../auth/auth.types.js';
 import { requireUser } from '../common/request-user.js';
 import { WarehousesService } from './warehouses.service.js';
 import { IdempotencyKey } from '../common/idempotency.js';
+import { CreateWarehouseDto } from './dto/create-warehouse.dto.js';
+import { CreateLocationDto } from './dto/create-location.dto.js';
 
 @Controller()
 @UseGuards(AuthGuard, PermissionsGuard)
@@ -21,8 +23,9 @@ export class WarehousesController {
 
   @Post('warehouses')
   @Permissions('warehouses.manage')
-  createWarehouse(@CurrentUser() user: RequestUser | undefined, @Body() body: any, @IdempotencyKey() idemKey: string) {
-    return this.warehouses.createWarehouse(requireUser(user), body ?? {}, idemKey);
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
+  createWarehouse(@CurrentUser() user: RequestUser | undefined, @Body() body: CreateWarehouseDto, @IdempotencyKey() idemKey: string) {
+    return this.warehouses.createWarehouse(requireUser(user), body, idemKey);
   }
 
   @Get('warehouses/:id')
@@ -39,7 +42,8 @@ export class WarehousesController {
 
   @Post('locations')
   @Permissions('warehouses.manage')
-  createLocation(@CurrentUser() user: RequestUser | undefined, @Body() body: any, @IdempotencyKey() idemKey: string) {
-    return this.warehouses.createLocation(requireUser(user), body ?? {}, idemKey);
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
+  createLocation(@CurrentUser() user: RequestUser | undefined, @Body() body: CreateLocationDto, @IdempotencyKey() idemKey: string) {
+    return this.warehouses.createLocation(requireUser(user), body, idemKey);
   }
 }

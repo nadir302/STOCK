@@ -25,7 +25,6 @@ export class WarehousesService {
       siteId: requiredUuid(body?.siteId, 'siteId'),
       code: requiredString(body?.code, 'code', 50),
       name: requiredString(body?.name, 'name', 200),
-      type: (optionalString(body?.type, 'type', 50) ?? 'GENERAL') as any,
       status: (optionalString(body?.status, 'status', 30) ?? 'ACTIVE') as any,
     };
     const payloadHash = hashPayload(payload);
@@ -72,7 +71,7 @@ export class WarehousesService {
       parentLocationId: optionalUuid(body?.parentLocationId, 'parentLocationId') ?? null,
       code: requiredString(body?.code, 'code', 50),
       name: requiredString(body?.name, 'name', 200),
-      locationType: (optionalString(body?.locationType, 'locationType', 50) ?? 'PICKING') as any,
+      locationType: (optionalString(body?.locationType, 'locationType', 50) ?? 'STORAGE') as any,
       status: (optionalString(body?.status, 'status', 30) ?? 'ACTIVE') as any,
     };
     const payloadHash = hashPayload(payload);

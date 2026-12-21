@@ -3,6 +3,7 @@ import {
   IsUUID,
   IsOptional,
   Length,
+  IsIn,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 
@@ -19,11 +20,7 @@ export class CreateWarehouseDto {
   name: string;
 
   @IsOptional()
-  @IsString()
-  type?: string;
-
-  @IsOptional()
-  @IsString()
+  @IsIn(['ACTIVE', 'INACTIVE'])
   status?: string;
 }
 
