@@ -31,13 +31,14 @@ import { InventoryController } from '../src/inventory/inventory.controller.js';
 import { ManufacturingController } from '../src/operations/manufacturing.controller.js';
 import { SupplyChainController } from '../src/operations/supply-chain.controller.js';
 import { ReportsController } from '../src/reports/reports.controller.js';
+import { TransfersController } from '../src/transfers/transfers.controller.js';
 
 type RouteMeta = { method: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE'; path: string; key: string; permissions: string[]; public: boolean; self: boolean };
 const PUBLIC = new Set(['GET /api/v1/health', 'POST /api/v1/auth/login']);
 const SELF = new Set(['GET /api/v1/auth/me', 'POST /api/v1/auth/logout']);
 
 function collectRoutes(): RouteMeta[] {
-  const controllers = [AuthController, HealthController, CatalogController, WarehousesController, InventoryController, ManufacturingController, SupplyChainController, ReportsController];
+  const controllers = [AuthController, HealthController, CatalogController, WarehousesController, InventoryController, ManufacturingController, SupplyChainController, ReportsController, TransfersController];
   const routes: RouteMeta[] = [];
   for (const ctrl of controllers) {
     const ctor = ctrl as unknown as { prototype: Record<string, unknown> };
@@ -211,6 +212,16 @@ describe('Slice A exhaustive runtime security matrix', () => {
     await post('/api/v1/inventory/movements/post', tokenB, { movementType: 'TRANSFER_OUT', quantity: '1', productId: b.productId, sourceWarehouseId: b.warehouseId, sourceLocationId: b.locationId, sourceState: 'ON_HAND', transferGroupId: b.discrepancyGroupId });
     const disc = (await post('/api/v1/inventory/transfer-discrepancies', tokenB, { transferGroupId: b.discrepancyGroupId, productId: b.productId, quantity: '1' })).body;
     b.discrepancyId = disc.id;
+
+    // Transfer order (Slice F)
+    const wh2 = await createWarehouse(owner, { organizationId: orgB.id, siteId: b.siteId });
+    const zone2 = await getWarehouseZoneByCode(owner, orgB.id, wh2.id, 'DEFAULT');
+    const loc2 = await createStorageLocation(owner, { organizationId: orgB.id, warehouseId: wh2.id, warehouseZoneId: zone2.id });
+    b.warehouse2Id = wh2.id; b.location2Id = loc2.id;
+    const to = (await post('/api/v1/transfer-orders', tokenB, { transferNumber: `TO-${Date.now().toString().slice(-6)}`, sourceWarehouseId: b.warehouseId, destinationWarehouseId: b.warehouse2Id })).body;
+    b.transferOrderId = to.id;
+    const tol = (await post(`/api/v1/transfer-orders/${b.transferOrderId}/lines`, tokenB, { lineNo: 1, productId: b.productId, sourceLocationId: b.locationId, destinationLocationId: b.location2Id, quantity: '1' })).body;
+    b.transferOrderLineId = tol.id;
   });
 
   afterAll(async () => { await app?.close(); await owner?.end(); });
@@ -223,9 +234,9 @@ describe('Slice A exhaustive runtime security matrix', () => {
 
   function cases(): Case[] {
     const c: Case[] = [];
-    const post = (key: string, path: string, body: (ids: Record<string,string>) => Record<string, unknown>, crossTenant: Case['crossTenant'] = 'body-resource'): Case => ({
+    const post = (key: string, path: string | ((ids: Record<string,string>) => string), body: (ids: Record<string,string>) => Record<string, unknown>, crossTenant: Case['crossTenant'] = 'body-resource'): Case => ({
       key, crossTenant,
-      make: (ids) => ({ method: 'POST', path, body: body(ids), idempotent: true }),
+      make: (ids) => ({ method: 'POST', path: typeof path === 'function' ? path(ids) : path, body: body(ids), idempotent: true }),
     });
     const get = (key: string, path: (ids: Record<string,string>) => string, crossTenant: Case['crossTenant'] = 'list'): Case => ({
       key, crossTenant,
@@ -358,6 +369,15 @@ describe('Slice A exhaustive runtime security matrix', () => {
     c.push(post('POST /api/v1/supplier-returns/post', '/api/v1/supplier-returns/post', (ids) => ({ supplierReturnId: ids.supplierReturnId })));
     c.push(post('POST /api/v1/supplier-returns/reverse', '/api/v1/supplier-returns/reverse', (ids) => ({ supplierReturnId: ids.supplierReturnId })));
 
+    c.push(get('GET /api/v1/transfer-orders', () => '/api/v1/transfer-orders', 'list'));
+    c.push(get('GET /api/v1/transfer-orders/:id', (ids) => `/api/v1/transfer-orders/${ids.transferOrderId}`, 'path-resource'));
+    c.push(post('POST /api/v1/transfer-orders', '/api/v1/transfer-orders', (ids) => ({ transferNumber: `TO${Date.now().toString().slice(-7)}`, sourceWarehouseId: ids.warehouseId, destinationWarehouseId: ids.warehouse2Id }), 'no-resource'));
+    c.push(post('POST /api/v1/transfer-orders/:id/lines', (ids) => `/api/v1/transfer-orders/${ids.transferOrderId}/lines`, (ids) => ({ lineNo: 99, productId: ids.productId, sourceLocationId: ids.locationId, destinationLocationId: ids.location2Id, quantity: '1' }), 'path-resource'));
+    c.push(post('POST /api/v1/transfer-orders/:id/approve', (ids) => `/api/v1/transfer-orders/${ids.transferOrderId}/approve`, () => ({}), 'path-resource'));
+    c.push(post('POST /api/v1/transfer-orders/:id/dispatch', (ids) => `/api/v1/transfer-orders/${ids.transferOrderId}/dispatch`, () => ({}), 'path-resource'));
+    c.push(post('POST /api/v1/transfer-orders/:id/receive', (ids) => `/api/v1/transfer-orders/${ids.transferOrderId}/receive`, (ids) => ({ lineId: ids.transferOrderLineId, receivedQuantity: '1' }), 'path-resource'));
+    c.push(post('POST /api/v1/transfer-orders/:id/cancel', (ids) => `/api/v1/transfer-orders/${ids.transferOrderId}/cancel`, () => ({ reason: 'test' }), 'path-resource'));
+
     c.push(get('GET /api/v1/reports/low-stock', () => '/api/v1/reports/low-stock', 'list'));
     c.push(get('GET /api/v1/reports/stock-by-warehouse-lot', () => '/api/v1/reports/stock-by-warehouse-lot', 'list'));
     c.push(get('GET /api/v1/reports/movement-history', () => '/api/v1/reports/movement-history', 'list'));
@@ -477,6 +497,10 @@ describe('Slice A exhaustive runtime security matrix', () => {
     expect(failures).toEqual([]);
   });
 });
+
+
+
+
 
 
 

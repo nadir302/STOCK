@@ -227,3 +227,13 @@
 - Runtime security matrix updated for 8 report routes.
 - Evidence (stockflow_test, db name verified): prepare-test-db PASS (14 migrations); tsc PASS; `s4j-reports.integration-spec.ts` 1/3 PASS; `s2-runtime-security-matrix.integration-spec.ts` 1/5 PASS (115 routes); `s1-security-route-audit.integration-spec.ts` PASS; `contract-api.integration-spec.ts` PASS; OpenAPI regenerated (115 ops / 66 schemas).
 - Not implemented: F (TransferOrder workflow), G (tenant-scoped org admin), I (operational costing/valuation). Blocked by design: D (returns inspection/disposition), E (quality inspection), H (transportation/delivery), platform-wide org creation.
+
+### Slice F - TransferOrder workflow (this session, completed)
+- Additive migration `20261221200000_f_transfer_orders`: TransferOrder/TransferOrderLine tables + TransferOrderStatus enum; DB functions (SECURITY DEFINER, search_path pinned, REVOKE PUBLIC/GRANT stockflow_runtime, in-DB permission+tenant checks, idempotency claim/complete) for create/add-line/approve/cancel/dispatch/receive.
+- Lifecycle: DRAFT -> APPROVED -> IN_TRANSIT -> PARTIALLY_RECEIVED/RECEIVED; CANCELLED only before dispatch (DRAFT/APPROVED). SoD: creator cannot approve/dispatch.
+- Dispatch: atomic, per-line transferGroupId, per-line deterministic idempotency keys; posts TRANSFER_OUT (source) + TRANSFER_IN (destination) via `post_stock_movement`.
+- Receipt: partial receipts allowed, no over-receipt (409/CONFLICT), optional discrepancy creation (existing TransferDiscrepancy).
+- API: GET/POST /api/v1/transfer-orders, GET /:id, POST /:id/lines, /:id/approve, /:id/dispatch, /:id/receive, /:id/cancel (idempotent mutating endpoints).
+- Security: inventory.read/inventory.create_movement, tenant-scoped 404, idempotency required/mismatch handled.
+- Evidence (stockflow_test, db name verified): prepare-test-db PASS (15 migrations); tsc PASS; f-transfer-orders 1/3 PASS; f-transfer-orders-extended 1/7 PASS; s2-runtime-security-matrix 1/5 PASS (123 routes); s1-security-route-audit PASS; contract-api PASS. OpenAPI regenerated (123 ops / 71 schemas).
+- Known limitation: dispatch/receipt operate on non-serial lines (post_stock_movement enforces serial rules); no dedicated transfer-order serial selection surface added.
