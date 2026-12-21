@@ -69,14 +69,3 @@ export class AdminController {
   @Get('audit-logs') @Permissions('users.read')
   auditLogs(@CurrentUser() user: RequestUser | undefined, @Query() q: { limit?: string; cursor?: string }) { return this.admin.listAuditLogs(requireUser(user), q ?? {}); }
 }
-
-@Controller('admin/invitations')
-export class InvitationAcceptController {
-  constructor(private readonly admin: AdminService) {}
-
-  @Post('accept')
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
-  accept(@Body() body: AcceptInvitationDto, @IdempotencyKey() idem: string) {
-    return this.admin.acceptInvitation(body, idem);
-  }
-}

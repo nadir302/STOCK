@@ -138,8 +138,8 @@ describe('S1A remaining supply-chain DTO validation', () => {
       const row = (await owner.query(`SELECT "receiptNumber", note, status::text AS status FROM "GoodsReceipt" WHERE id=$1 AND "organizationId"=$2`, [r1.body.id, orgId])).rows[0];
       expect(row).toEqual({ receiptNumber: body.receiptNumber, note: 'valid', status: 'DRAFT' });
 
-      // other tenant cannot create a receipt against this PO
-      await post('/api/v1/goods-receipts', { purchaseOrderId: poId, receiptNumber: uniq('GRN-B') }, tokenB).expect(400);
+      // other tenant cannot create a receipt against this PO (uniform 404, no existence leak)
+      await post('/api/v1/goods-receipts', { purchaseOrderId: poId, receiptNumber: uniq('GRN-B') }, tokenB).expect(404);
     });
 
     it('goods-receipt lines, submit, post, reverse validation and lifecycle', async () => {
@@ -163,8 +163,8 @@ describe('S1A remaining supply-chain DTO validation', () => {
       }
       const balBefore = await balance();
       await post('/api/v1/goods-receipts/submit', { goodsReceiptId: grnId }).expect(201);
-      // other tenant cannot act on this receipt
-      await post('/api/v1/goods-receipts/post', { goodsReceiptId: grnId }, tokenB).expect(400);
+      // other tenant cannot act on this receipt (uniform 404)
+      await post('/api/v1/goods-receipts/post', { goodsReceiptId: grnId }, tokenB).expect(404);
       await post('/api/v1/goods-receipts/post', { goodsReceiptId: grnId }).expect(201);
       expect(await balance()).toBe(balBefore + 5);
       let status = (await owner.query(`SELECT status::text AS s FROM "GoodsReceipt" WHERE id=$1`, [grnId])).rows[0].s;
@@ -232,7 +232,7 @@ describe('S1A remaining supply-chain DTO validation', () => {
         await post(`/api/v1/sales-orders/${path}`, { salesOrderId: soId, extra: 1 }).expect(400);
       }
       await post('/api/v1/sales-orders/submit', { salesOrderId: soId }).expect(201);
-      await post('/api/v1/sales-orders/approve', { salesOrderId: soId }, tokenB).expect(400);
+      await post('/api/v1/sales-orders/approve', { salesOrderId: soId }, tokenB).expect(404);
       await post('/api/v1/sales-orders/approve', { salesOrderId: soId }, tokenApprover).expect(201);
       const status = (await owner.query(`SELECT status::text AS s FROM "SalesOrder" WHERE id=$1`, [soId])).rows[0].s;
       expect(status).toBe('APPROVED');
@@ -269,7 +269,7 @@ describe('S1A remaining supply-chain DTO validation', () => {
       const balBefore = await balance();
       // submit accepts the salesShipmentId alias
       await post('/api/v1/sales-shipments/submit', { salesShipmentId: shipmentId }).expect(201);
-      await post('/api/v1/sales-shipments/post', { shipmentId }, tokenB).expect(400);
+      await post('/api/v1/sales-shipments/post', { shipmentId }, tokenB).expect(404);
       // post accepts the shipmentId alias
       await post('/api/v1/sales-shipments/post', { shipmentId }).expect(201);
       expect(await balance()).toBe(balBefore - 5);
@@ -313,7 +313,7 @@ describe('S1A remaining supply-chain DTO validation', () => {
       }
       const balBefore = await balance();
       await post('/api/v1/customer-returns/submit', { customerReturnId: crId }).expect(201);
-      await post('/api/v1/customer-returns/post', { customerReturnId: crId }, tokenB).expect(400);
+      await post('/api/v1/customer-returns/post', { customerReturnId: crId }, tokenB).expect(404);
       await post('/api/v1/customer-returns/post', { customerReturnId: crId }).expect(201);
       expect(await balance()).toBe(balBefore + 2);
       expect((await owner.query(`SELECT status::text AS s FROM "CustomerReturn" WHERE id=$1`, [crId])).rows[0].s).toBe('POSTED');
@@ -356,7 +356,7 @@ describe('S1A remaining supply-chain DTO validation', () => {
       }
       const balBefore = await balance();
       await post('/api/v1/supplier-returns/submit', { supplierReturnId: srId }).expect(201);
-      await post('/api/v1/supplier-returns/post', { supplierReturnId: srId }, tokenB).expect(400);
+      await post('/api/v1/supplier-returns/post', { supplierReturnId: srId }, tokenB).expect(404);
       await post('/api/v1/supplier-returns/post', { supplierReturnId: srId }).expect(201);
       expect(await balance()).toBe(balBefore - 2);
       expect((await owner.query(`SELECT status::text AS s FROM "SupplierReturn" WHERE id=$1`, [srId])).rows[0].s).toBe('POSTED');

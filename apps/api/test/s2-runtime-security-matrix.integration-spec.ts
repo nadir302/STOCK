@@ -32,7 +32,8 @@ import { ManufacturingController } from '../src/operations/manufacturing.control
 import { SupplyChainController } from '../src/operations/supply-chain.controller.js';
 import { ReportsController } from '../src/reports/reports.controller.js';
 import { TransfersController } from '../src/transfers/transfers.controller.js';
-import { AdminController, InvitationAcceptController } from '../src/admin/admin.controller.js';
+import { AdminController } from '../src/admin/admin.controller.js';
+import { InvitationAcceptController } from '../src/admin/invitation-accept.controller.js';
 
 type RouteMeta = { method: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE'; path: string; key: string; permissions: string[]; public: boolean; self: boolean };
 const PUBLIC = new Set(['GET /api/v1/health', 'POST /api/v1/auth/login', 'POST /api/v1/admin/invitations/accept']);

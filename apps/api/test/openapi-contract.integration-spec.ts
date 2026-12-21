@@ -19,7 +19,8 @@ import { SupplyChainController } from '../src/operations/supply-chain.controller
 import { WarehousesController } from '../src/warehouses/warehouses.controller.js';
 import { ReportsController } from '../src/reports/reports.controller.js';
 import { TransfersController } from '../src/transfers/transfers.controller.js';
-import { AdminController, InvitationAcceptController } from '../src/admin/admin.controller.js';
+import { AdminController } from '../src/admin/admin.controller.js';
+import { InvitationAcceptController } from '../src/admin/invitation-accept.controller.js';
 
 describe('Phase 1B OpenAPI contract drift', () => {
   const specPath = path.resolve(process.cwd(), '..', '..', 'docs', 'api', 'openapi.json');

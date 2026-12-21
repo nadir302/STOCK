@@ -43,6 +43,7 @@ const EXPECTED_PERMISSION_CODES = [
   'purchasing.manage_supplier',
   'purchasing.read',
   'purchasing.receive_po',
+  'reports.read',
   'returns.manage_customer_return',
   'returns.manage_supplier_return',
   'returns.read',
@@ -109,6 +110,7 @@ describe('DB-1 schema, catalog and relational integrity (integration)', () => {
         'PlatformAdmin',
         'Product',
         'ProductCategory',
+        'ProductCost',
         'ProductLot',
         'ProductSerial',
         'ProductionOrder',
@@ -133,12 +135,16 @@ describe('DB-1 schema, catalog and relational integrity (integration)', () => {
         'StockReservation',
         'StockReservationEvent',
         'StorageLocation',
+        'StockMovementCost',
         'Supplier',
         'SupplierReturn',
         'SupplierReturnLine',
         'SupplierReturnLineSerial',
         'TransferDiscrepancy',
+        'TransferOrder',
+        'TransferOrderLine',
         'UnitOfMeasure',
+        'UserInvitation',
         'UserRole',
         'Warehouse',
         'WarehouseZone',
@@ -192,7 +198,7 @@ describe('DB-1 schema, catalog and relational integrity (integration)', () => {
       }
     });
 
-    it('seeds the reviewed DB-1 permission catalog without duplicates', async () => {
+    it('seeds the full reviewed permission catalog without duplicates', async () => {
       const codes = await getCatalogPermissionCodes(runtime);
       expect(codes).toEqual(EXPECTED_PERMISSION_CODES);
       expect(new Set(codes).size).toBe(codes.length);
