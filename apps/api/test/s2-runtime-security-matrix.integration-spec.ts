@@ -244,6 +244,11 @@ describe('Slice A exhaustive runtime security matrix', () => {
     c.push(post('POST /api/v1/categories', '/api/v1/categories', () => ({ name: `C${Date.now()}` }), 'no-resource'));
     c.push(get('GET /api/v1/products', () => '/api/v1/products'));
     c.push(post('POST /api/v1/products', '/api/v1/products', (ids) => ({ sku: `SKU${Date.now().toString().slice(-8)}`, name: 'P', productType: 'FINISHED_GOOD', baseUnitId: ids.unitId, trackLots: false, trackSerials: false }), 'body-resource'));
+    c.push({ key: 'POST /api/v1/units/:id/update', crossTenant: 'path-resource', make: (ids) => ({ method: 'POST', path: `/api/v1/units/${ids.unitId}/update`, body: { name: 'Unit Updated' }, idempotent: true }) });
+    c.push({ key: 'POST /api/v1/categories/:id/update', crossTenant: 'path-resource', make: (ids) => ({ method: 'POST', path: `/api/v1/categories/${ids.categoryId}/update`, body: { name: 'Cat Updated' }, idempotent: true }) });
+    c.push({ key: 'POST /api/v1/products/:id/update', crossTenant: 'path-resource', make: (ids) => ({ method: 'POST', path: `/api/v1/products/${ids.productId}/update`, body: { name: 'Product Updated' }, idempotent: true }) });
+    c.push({ key: 'POST /api/v1/warehouses/:id/update', crossTenant: 'path-resource', make: (ids) => ({ method: 'POST', path: `/api/v1/warehouses/${ids.warehouseId}/update`, body: { name: 'WH Updated' }, idempotent: true }) });
+    c.push({ key: 'POST /api/v1/locations/:id/update', crossTenant: 'path-resource', make: (ids) => ({ method: 'POST', path: `/api/v1/locations/${ids.locationId}/update`, body: { name: 'Loc Updated' }, idempotent: true }) });
     c.push(get('GET /api/v1/products/:id', (ids) => `/api/v1/products/${ids.productId}`, 'path-resource'));
 
     // Warehouses
@@ -457,5 +462,8 @@ describe('Slice A exhaustive runtime security matrix', () => {
     expect(failures).toEqual([]);
   });
 });
+
+
+
 
 

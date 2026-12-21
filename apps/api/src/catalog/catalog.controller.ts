@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, UseGuards, UsePipes, ValidationPipe } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, UseGuards, UsePipes, ValidationPipe } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { Permissions } from '../auth/permissions.decorator.js';
 import { PermissionsGuard } from '../auth/permissions.guard.js';
@@ -10,6 +10,14 @@ import { IdempotencyKey } from '../common/idempotency.js';
 import { CreateUnitDto } from './dto/create-unit.dto.js';
 import { CreateCategoryDto } from './dto/create-category.dto.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
+import { UpdateCategoryDto, UpdateProductDto, UpdateUnitDto } from './dto/update-catalog.dto.js';
+
+class ListCatalogQueryDto {
+  cursor?: string;
+  limit?: string;
+  q?: string;
+  status?: string;
+}
 
 @Controller()
 @UseGuards(AuthGuard, PermissionsGuard)
@@ -18,8 +26,8 @@ export class CatalogController {
 
   @Get('units')
   @Permissions('products.read')
-  listUnits(@CurrentUser() user?: RequestUser) {
-    return this.catalog.listUnits(requireUser(user));
+  listUnits(@CurrentUser() user: RequestUser | undefined, @Query() query: ListCatalogQueryDto) {
+    return this.catalog.listUnits(requireUser(user), query);
   }
 
   @Post('units')
@@ -29,10 +37,17 @@ export class CatalogController {
     return this.catalog.createUnit(requireUser(user), body, idemKey);
   }
 
+  @Post('units/:id/update')
+  @Permissions('products.manage')
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
+  updateUnit(@CurrentUser() user: RequestUser | undefined, @Param('id') id: string, @Body() body: UpdateUnitDto, @IdempotencyKey() idemKey: string) {
+    return this.catalog.updateUnit(requireUser(user), id, body, idemKey);
+  }
+
   @Get('categories')
   @Permissions('products.read')
-  listCategories(@CurrentUser() user?: RequestUser) {
-    return this.catalog.listCategories(requireUser(user));
+  listCategories(@CurrentUser() user: RequestUser | undefined, @Query() query: ListCatalogQueryDto) {
+    return this.catalog.listCategories(requireUser(user), query);
   }
 
   @Post('categories')
@@ -42,10 +57,17 @@ export class CatalogController {
     return this.catalog.createCategory(requireUser(user), body, idemKey);
   }
 
+  @Post('categories/:id/update')
+  @Permissions('products.manage')
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
+  updateCategory(@CurrentUser() user: RequestUser | undefined, @Param('id') id: string, @Body() body: UpdateCategoryDto, @IdempotencyKey() idemKey: string) {
+    return this.catalog.updateCategory(requireUser(user), id, body, idemKey);
+  }
+
   @Get('products')
   @Permissions('products.read')
-  listProducts(@CurrentUser() user?: RequestUser) {
-    return this.catalog.listProducts(requireUser(user));
+  listProducts(@CurrentUser() user: RequestUser | undefined, @Query() query: ListCatalogQueryDto) {
+    return this.catalog.listProducts(requireUser(user), query);
   }
 
   @Get('products/:id')
@@ -59,5 +81,12 @@ export class CatalogController {
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   createProduct(@CurrentUser() user: RequestUser | undefined, @Body() body: CreateProductDto, @IdempotencyKey() idemKey: string) {
     return this.catalog.createProduct(requireUser(user), body, idemKey);
+  }
+
+  @Post('products/:id/update')
+  @Permissions('products.manage')
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
+  updateProduct(@CurrentUser() user: RequestUser | undefined, @Param('id') id: string, @Body() body: UpdateProductDto, @IdempotencyKey() idemKey: string) {
+    return this.catalog.updateProduct(requireUser(user), id, body, idemKey);
   }
 }

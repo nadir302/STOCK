@@ -9,6 +9,10 @@ import { WarehousesService } from './warehouses.service.js';
 import { IdempotencyKey } from '../common/idempotency.js';
 import { CreateWarehouseDto } from './dto/create-warehouse.dto.js';
 import { CreateLocationDto } from './dto/create-location.dto.js';
+import { UpdateLocationDto, UpdateWarehouseDto } from './dto/update-warehouse.dto.js';
+
+class ListWarehouseQueryDto { cursor?: string; limit?: string; q?: string; status?: string; }
+class ListLocationQueryDto { warehouseId!: string; cursor?: string; limit?: string; q?: string; status?: string; }
 
 @Controller()
 @UseGuards(AuthGuard, PermissionsGuard)
@@ -17,8 +21,8 @@ export class WarehousesController {
 
   @Get('warehouses')
   @Permissions('warehouses.read')
-  listWarehouses(@CurrentUser() user?: RequestUser) {
-    return this.warehouses.listWarehouses(requireUser(user));
+  listWarehouses(@CurrentUser() user: RequestUser | undefined, @Query() query: ListWarehouseQueryDto) {
+    return this.warehouses.listWarehouses(requireUser(user), query);
   }
 
   @Post('warehouses')
@@ -34,10 +38,17 @@ export class WarehousesController {
     return this.warehouses.getWarehouse(requireUser(user), id);
   }
 
+  @Post('warehouses/:id/update')
+  @Permissions('warehouses.manage')
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
+  updateWarehouse(@CurrentUser() user: RequestUser | undefined, @Param('id') id: string, @Body() body: UpdateWarehouseDto, @IdempotencyKey() idemKey: string) {
+    return this.warehouses.updateWarehouse(requireUser(user), id, body, idemKey);
+  }
+
   @Get('locations')
   @Permissions('warehouses.read')
-  listLocations(@CurrentUser() user: RequestUser | undefined, @Query('warehouseId') warehouseId: string) {
-    return this.warehouses.listLocations(requireUser(user), warehouseId);
+  listLocations(@CurrentUser() user: RequestUser | undefined, @Query() query: ListLocationQueryDto) {
+    return this.warehouses.listLocations(requireUser(user), query.warehouseId, query);
   }
 
   @Post('locations')
@@ -45,5 +56,12 @@ export class WarehousesController {
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   createLocation(@CurrentUser() user: RequestUser | undefined, @Body() body: CreateLocationDto, @IdempotencyKey() idemKey: string) {
     return this.warehouses.createLocation(requireUser(user), body, idemKey);
+  }
+
+  @Post('locations/:id/update')
+  @Permissions('warehouses.manage')
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
+  updateLocation(@CurrentUser() user: RequestUser | undefined, @Param('id') id: string, @Body() body: UpdateLocationDto, @IdempotencyKey() idemKey: string) {
+    return this.warehouses.updateLocation(requireUser(user), id, body, idemKey);
   }
 }
