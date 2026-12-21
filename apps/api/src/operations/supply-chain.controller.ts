@@ -17,6 +17,10 @@ import { requireUser } from '../common/request-user.js';
 import { SupplyChainService } from './supply-chain.service.js';
 import { IdempotencyKey } from '../common/idempotency.js';
 import { ListSupplyChainQuery } from './dto/list-supply-chain.query.js';
+import { CreateSupplierDto } from './dto/create-supplier.dto.js';
+import { CreatePurchaseOrderDto } from './dto/create-purchase-order.dto.js';
+import { PurchaseOrderIdDto } from './dto/purchase-order-id.dto.js';
+import { AddPurchaseOrderLineDto } from './dto/add-purchase-order-line.dto.js';
 
 @Controller()
 @UseGuards(AuthGuard, PermissionsGuard)
@@ -24,12 +28,12 @@ export class SupplyChainController {
   constructor(private readonly svc: SupplyChainService) {}
 
   @Get('suppliers') @Permissions('purchasing.read') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) async listSuppliers(@CurrentUser() u?: RequestUser, @Query() query?: ListSupplyChainQuery) { return this.svc.listSuppliers(requireUser(u), query ?? {}); }
-  @Post('suppliers') @Permissions('purchasing.manage_supplier') createSupplier(@CurrentUser() u: RequestUser | undefined, @Body() body: any, @IdempotencyKey() idemKey: string) { return this.svc.createSupplier(requireUser(u), body, idemKey); }
+  @Post('suppliers') @Permissions('purchasing.manage_supplier') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) createSupplier(@CurrentUser() u: RequestUser | undefined, @Body() body: CreateSupplierDto, @IdempotencyKey() idemKey: string) { return this.svc.createSupplier(requireUser(u), body, idemKey); }
   @Get('purchase-orders') @Permissions('purchasing.read') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) async listPurchaseOrders(@CurrentUser() u?: RequestUser, @Query() query?: ListSupplyChainQuery) { return this.svc.listPurchaseOrders(requireUser(u), query ?? {}); }
-  @Post('purchase-orders') @Permissions('purchasing.create_po') createPurchaseOrder(@CurrentUser() u: RequestUser | undefined, @Body() body: any, @IdempotencyKey() idemKey: string) { return this.svc.createPurchaseOrder(requireUser(u), body, idemKey); }
-  @Post('purchase-orders/submit') @Permissions('purchasing.create_po') submitPurchaseOrder(@CurrentUser() u: RequestUser | undefined, @Body() body: any, @IdempotencyKey() idemKey: string) { return this.svc.submitPurchaseOrder(requireUser(u), body, idemKey); }
-  @Post('purchase-orders/approve') @Permissions('purchasing.approve_po') approvePurchaseOrder(@CurrentUser() u: RequestUser | undefined, @Body() body: any, @IdempotencyKey() idemKey: string) { return this.svc.approvePurchaseOrder(requireUser(u), body, idemKey); }
-  @Post('purchase-orders/lines') @Permissions('purchasing.create_po') addPurchaseOrderLine(@CurrentUser() u: RequestUser | undefined, @Body() body: any, @IdempotencyKey() idemKey: string) { return this.svc.addPurchaseOrderLine(requireUser(u), body, idemKey); }
+  @Post('purchase-orders') @Permissions('purchasing.create_po') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) createPurchaseOrder(@CurrentUser() u: RequestUser | undefined, @Body() body: CreatePurchaseOrderDto, @IdempotencyKey() idemKey: string) { return this.svc.createPurchaseOrder(requireUser(u), body, idemKey); }
+  @Post('purchase-orders/submit') @Permissions('purchasing.create_po') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) submitPurchaseOrder(@CurrentUser() u: RequestUser | undefined, @Body() body: PurchaseOrderIdDto, @IdempotencyKey() idemKey: string) { return this.svc.submitPurchaseOrder(requireUser(u), body, idemKey); }
+  @Post('purchase-orders/approve') @Permissions('purchasing.approve_po') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) approvePurchaseOrder(@CurrentUser() u: RequestUser | undefined, @Body() body: PurchaseOrderIdDto, @IdempotencyKey() idemKey: string) { return this.svc.approvePurchaseOrder(requireUser(u), body, idemKey); }
+  @Post('purchase-orders/lines') @Permissions('purchasing.create_po') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) addPurchaseOrderLine(@CurrentUser() u: RequestUser | undefined, @Body() body: AddPurchaseOrderLineDto, @IdempotencyKey() idemKey: string) { return this.svc.addPurchaseOrderLine(requireUser(u), body, idemKey); }
   @Get('goods-receipts') @Permissions('purchasing.read') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) async listGoodsReceipts(@CurrentUser() u?: RequestUser, @Query() query?: ListSupplyChainQuery) { return this.svc.listGoodsReceipts(requireUser(u), query ?? {}); }
   @Post('goods-receipts') @Permissions('purchasing.receive_po') createGoodsReceipt(@CurrentUser() u: RequestUser | undefined, @Body() body: any, @IdempotencyKey() idemKey: string) { return this.svc.createGoodsReceipt(requireUser(u), body, idemKey); }
   @Post('goods-receipts/lines') @Permissions('purchasing.receive_po') recordGoodsReceiptLine(@CurrentUser() u: RequestUser | undefined, @Body() body: any, @IdempotencyKey() idemKey: string) { return this.svc.recordGoodsReceiptLine(requireUser(u), body, idemKey); }
