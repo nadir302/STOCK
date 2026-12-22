@@ -131,6 +131,12 @@ describe('Backend API (integration)', () => {
   });
 
   it('runs manufacturing flow through API (BOM -> order -> post)', async () => {
+    // I1-A: production consumption requires an existing valid cost basis for component.
+    await owner.query(
+      `INSERT INTO "ProductCost" ("organizationId","productId","averageCost","lastReceiptCost","totalQty","totalValue") VALUES ($1,$2,5,5,10,50)
+       ON CONFLICT ("organizationId","productId") DO UPDATE SET "averageCost"=5, "lastReceiptCost"=5, "totalQty"=10, "totalValue"=50, "updatedAt"=CURRENT_TIMESTAMP`,
+      [org.id, componentProductId],
+    );
     const bom = await request(app.getHttpServer())
       .post('/api/v1/manufacturing/boms')
       .set('Authorization', `Bearer ${token}`)

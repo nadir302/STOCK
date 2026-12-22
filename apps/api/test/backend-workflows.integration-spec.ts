@@ -69,6 +69,12 @@ describe('Backend business workflows (integration)', () => {
     // seed RM
     await request(app.getHttpServer()).post('/api/v1/inventory/movements/post').set({ ...h, 'Idempotency-Key': randomUUID() }).send({ movementType: 'RECEIPT', quantity: '10', productId: rm.body.id, destinationWarehouseId: wh.id, destinationLocationId: loc.id, destinationState: 'ON_HAND' }).expect(201);
     expect((await balance(org.id, rm.body.id)).onHand).toBe(10);
+    // I1-A: production consumption requires valid ProductCost basis.
+    await owner.query(
+      `INSERT INTO "ProductCost" ("organizationId","productId","averageCost","lastReceiptCost","totalQty","totalValue") VALUES ($1,$2,5,5,10,50)
+       ON CONFLICT ("organizationId","productId") DO UPDATE SET "averageCost"=5, "lastReceiptCost"=5, "totalQty"=10, "totalValue"=50, "updatedAt"=CURRENT_TIMESTAMP`,
+      [org.id, rm.body.id],
+    );
 
     const bom = await request(app.getHttpServer()).post('/api/v1/manufacturing/boms').set({ ...h, 'Idempotency-Key': randomUUID() }).send({ bomNumber: 'BOM-M1', productId: fg.body.id, outputQuantity: '2' }).expect(201);
     await request(app.getHttpServer()).post('/api/v1/manufacturing/boms/lines').set({ ...h, 'Idempotency-Key': randomUUID() }).send({ bomId: bom.body.id, lineNo: 1, componentProductId: rm.body.id, quantity: '4' }).expect(201);
@@ -120,6 +126,12 @@ describe('Backend business workflows (integration)', () => {
     const rm = await request(app.getHttpServer()).post('/api/v1/products').set({ ...h, 'Idempotency-Key': randomUUID() }).send({ sku: 'RM-I', name: 'RM', productType: 'RAW_MATERIAL', baseUnitId: unit.body.id, trackLots: false, trackSerials: false }).expect(201);
     // only 1 in stock but need 4
     await request(app.getHttpServer()).post('/api/v1/inventory/movements/post').set({ ...h, 'Idempotency-Key': randomUUID() }).send({ movementType: 'RECEIPT', quantity: '1', productId: rm.body.id, destinationWarehouseId: wh.id, destinationLocationId: loc.id, destinationState: 'ON_HAND' }).expect(201);
+    // I1-A: provide valid cost basis so this test isolates insufficient-stock behavior.
+    await owner.query(
+      `INSERT INTO "ProductCost" ("organizationId","productId","averageCost","lastReceiptCost","totalQty","totalValue") VALUES ($1,$2,5,5,1,5)
+       ON CONFLICT ("organizationId","productId") DO UPDATE SET "averageCost"=5, "lastReceiptCost"=5, "totalQty"=1, "totalValue"=5, "updatedAt"=CURRENT_TIMESTAMP`,
+      [org.id, rm.body.id],
+    );
 
     const bom = await request(app.getHttpServer()).post('/api/v1/manufacturing/boms').set({ ...h, 'Idempotency-Key': randomUUID() }).send({ bomNumber: 'BOM-I1', productId: fg.body.id, outputQuantity: '2' }).expect(201);
     await request(app.getHttpServer()).post('/api/v1/manufacturing/boms/lines').set({ ...h, 'Idempotency-Key': randomUUID() }).send({ bomId: bom.body.id, lineNo: 1, componentProductId: rm.body.id, quantity: '4' }).expect(201);

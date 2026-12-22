@@ -10,7 +10,7 @@
 - TypeScript (`tsc --noEmit`): **PASS** (exit 0).
 - Unit tests (`jest --runInBand`, default `jest.config.cjs`): **PASS** (4 suites / 24 tests).
 - Focused Slice E integration tests (`e-quality-inspection.integration-spec.ts`): **PASS** (1 suite / 8 tests).
-- Full integration suite (`jest.integration.config.cjs --runInBand --testTimeout=30000`, fresh DB, stockflow_test): **PASS** (54 suites / 870 tests, exit 0, 484.082 s). First run hit pre-existing 5s default-timeout flake in `db3b-reconciliation-property.integration-spec.ts` (200-op case); isolated + rerun with 30s PASS.
+- Full integration suite (`jest.integration.config.cjs --runInBand --testTimeout=30000`, fresh DB, stockflow_test): **PASS** (55 suites / 875 tests, exit 0, 259.823 s).
 - Runtime security matrix: **PASS** (163 routes / 479 tests, `INTERNAL_ERROR count: 0`, included in full suite).
 - OpenAPI contract/route coverage: **PASS** (147 operations / 76 schemas, regenerated from source; contract + route audit 2 suites / 5 tests).
 - No production-readiness claim.
@@ -48,3 +48,9 @@
 - API/OpenAPI: +16 routes (163 total), OpenAPI 163 ops / 88 schemas.
 - Gate evidence: DB `stockflow_test` verified before every DB-touching command; prepare-test-db PASS; prisma generate PASS; tsc PASS; focused H 4/4 PASS; contract 3/3 PASS; route-audit 2/2 PASS; matrix 163 routes/479 tests PASS (`INTERNAL_ERROR count: 0`); unit 4/24 PASS. Full integration suite result recorded in TESTING_AND_VALIDATION_REPORT.
 - Assumptions/limits: DRAFT-only cancel, no GPS/carrier/route optimization/signature/partial delivery/multi-leg; see `assumptions.md` and `KNOWN_LIMITATIONS.md`.
+
+## I1-A update (2026-12-22)
+- Approved decisions applied: D1-A+D2-A, E1-A+E2-A+E3-A, H1-A+H2-A, I1-A+I2-A. G1-A deferred (blocked).
+- I1-A implemented: missing/invalid ProductCost basis now blocks production consumption posting (DB-authoritative, additive migration `20261222110000_i_missing_cost_basis_guard`). Legitimate zero averageCost allowed when ProductCost row exists. No partial side effects on rejection.
+- New test: `apps/api/test/i-missing-cost-basis.integration-spec.ts` (5 PASS). Targeted regressions also PASS (`i-production-costing`, `i-costing-smoke`, `backend-api`, `backend-workflows`, `s3-e2e-chain`, `s1-manufacturing-dto-validation`, `db6-manufacturing`).
+- Full gate (stockflow_test verified): prepare-test-db PASS (23 migrations), prisma generate PASS, tsc PASS, OpenAPI 163/88 PASS, contract 3 PASS, route-audit 2 PASS, security matrix 163 routes / 479 tests / INTERNAL_ERROR 0 PASS, full integration 55 suites / 875 tests PASS (259.823s, `--testTimeout=30000`), exit 0.

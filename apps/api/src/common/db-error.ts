@@ -31,6 +31,8 @@ const CONSTRAINT_MAP: Record<string, { code: any; message?: string }> = {
   session_revocation_user_org_mismatch: { code: 'FORBIDDEN' },
   grn_reversal_exceeded: { code: 'INVALID_STATE_TRANSITION' },
   PurchaseOrderLine_returned_within_received_check: { code: 'INVALID_STATE_TRANSITION' },
+  production_cost_basis_missing: { code: 'CONFLICT', message: 'Product cost basis is required before production consumption' },
+  production_cost_basis_invalid: { code: 'CONFLICT', message: 'Product cost basis is invalid for production consumption' },
   return_disposition_sod_violation: { code: 'CONFLICT', message: 'Inspector cannot approve return disposition' },
   return_disposition_exists: { code: 'CONFLICT' },
   return_disposition_status_invalid: { code: 'INVALID_STATE_TRANSITION' },
@@ -210,6 +212,13 @@ export function mapDbErrorToAppError(error: unknown): AppError | null {
   // the CHECK constraint name that PostgreSQL includes in its message.
   if (pgCode === '23514' && /grn_reversal_exceeded|PurchaseOrderLine_returned_within_received_check/.test(message)) {
     return new AppError('INVALID_STATE_TRANSITION');
+  }
+  // I1-A: missing/invalid cost basis blocks production consumption (constraint may be dropped by adapter).
+  if (pgCode === '23514' && /production_cost_basis_missing|Product cost basis missing/i.test(message)) {
+    return new AppError('CONFLICT', { message: 'Product cost basis is required before production consumption' });
+  }
+  if (pgCode === '23514' && /production_cost_basis_invalid|Product cost basis invalid/i.test(message)) {
+    return new AppError('CONFLICT', { message: 'Product cost basis is invalid for production consumption' });
   }
 
   // Tenant-scoped resource lookups in DB functions raise 23514/P0001/23503 with a

@@ -49,7 +49,7 @@
 ## 2026-12-21 (final stabilization)
 - **I costing (weighted-average, GRN):** `ProductCost.averageCost` updated atomically on GRN post when `GoodsReceiptLine.unitCost` is provided. No FIFO. Unit cost is optional on GRN line; when omitted, no ProductCost update occurs for that line.
 - **I costing (production consumption):** consumption movements are stamped via append-only `StockMovementCost` sidecar (StockMovement is append-only). Cost basis = current `ProductCost.averageCost` at posting time (locked FOR UPDATE). If no `ProductCost` row exists for a component, consumption `unitCost/totalCost` default to 0 and ProductCost totals are not decremented. This is an explicit fallback assumption (not a silent business policy choice for valuation of un-costed stock); finance/product must confirm.
-- **Inventory valuation report:** on-hand value = `sum(onHandQuantity * averageCost)` from `ProductCost`; products with stock but no ProductCost row contribute 0 value (same missing-cost basis assumption).
+- **Inventory valuation report:** on-hand value = `sum(onHandQuantity * averageCost)` from `ProductCost`; products with stock but no ProductCost row contribute 0 value. I1-A blocks production consumption when cost basis is missing/invalid; stock received without `unitCost` can still exist with no ProductCost row (valuation limitation).
 - **Cross-tenant contract:** tenant-scoped missing/foreign resources return uniform 404 `RESOURCE_NOT_FOUND` (no existence leak), including DB function "not found in organization" / composite-FK cases mapped in `common/db-error.ts`.
 - **Unit test command:** `jest.unit.config.cjs` absent; use `node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand` (default `jest.config.cjs`).
 

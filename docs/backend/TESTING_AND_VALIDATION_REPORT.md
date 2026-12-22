@@ -114,3 +114,34 @@
 
 ### Not run
 - No push/deploy/merge. No DB-destructive reset outside `prepare-test-db` against verified `stockflow_test`.
+
+## I1-A — Missing cost basis guard (approved decision) (2026-12-22, `backend-finish`)
+
+### DB identity (verified before every DB-touching command)
+- `node -e "require('dotenv').config({path:'../../.env',quiet:true}); ..."` printed:
+  - `TEST_MIGRATION_DATABASE_URL path=/stockflow_test`
+  - `TEST_DATABASE_URL path=/stockflow_test`
+- Verified before: `prepare-test-db`, focused I1-A tests, targeted regression suites, db6-manufacturing, openapi-contract, route-audit, runtime security matrix, full integration suite.
+
+### Implementation (approved I1-A + I2-A deferred)
+- Additive migration: `apps/api/prisma/migrations/20261222110000_i_missing_cost_basis_guard/migration.sql` (23 migrations total).
+- Replaces `post_production_order` (DB-authoritative) to require valid ProductCost basis for each consumed component before calling `post_production()`: missing row OR null/negative `averageCost` => RAISE `23514` / constraint `production_cost_basis_missing`. Legitimate zero averageCost is allowed when ProductCost row exists with `averageCost >= 0`.
+- On rejection: no production movement, no stock decrement, no StockMovementCost row, no production status/audit side effects (transaction rollback). Weighted-average costing/GRN behavior unchanged.
+- Error mapping: `apps/api/src/common/db-error.ts` maps `production_cost_basis_missing/invalid` to 409 `CONFLICT` (deterministic message).
+- No API routes/permissions/idempotency ops/audit keys changed.
+
+### Commands / results (real)
+- `node scripts/prepare-test-db.mjs` (DB verified): PASS (23 migrations applied).
+- `node node_modules/prisma/build/index.js generate`: PASS.
+- `node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json`: PASS (exit 0).
+- `node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.integration.config.cjs --runInBand --runTestsByPath test/i-missing-cost-basis.integration-spec.ts --forceExit` (DB verified): PASS — 1 suite, 5 tests.
+- Targeted regressions (DB verified): `--runTestsByPath test/i-production-costing.integration-spec.ts test/i-costing-smoke.integration-spec.ts test/backend-api.integration-spec.ts test/backend-workflows.integration-spec.ts test/s3-e2e-chain.integration-spec.ts test/s1-manufacturing-dto-validation.integration-spec.ts test/i-missing-cost-basis.integration-spec.ts` PASS — 7 suites, 26 tests.
+- `test/db6-manufacturing.integration-spec.ts` (DB verified): PASS — 1 suite, 13 tests.
+- `node scripts/generate-openapi.mjs`: PASS — 163 operations, 88 DTO schemas (unchanged).
+- `node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.integration.config.cjs --runInBand --runTestsByPath test/openapi-contract.integration-spec.ts` (DB verified): PASS — 1 suite, 3 tests.
+- `node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.integration.config.cjs --runInBand --runTestsByPath test/s1-security-route-audit.integration-spec.ts` (DB verified): PASS — 1 suite, 2 tests.
+- `node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.integration.config.cjs --runInBand --runTestsByPath test/s2-runtime-security-matrix.integration-spec.ts` (DB verified): PASS — 1 suite, 479 tests. `SECURITY_MATRIX_COUNTS {"routes":163,"cases":163,"tests401":160,"tests403":158,"testsCrossTenant":158}`. `INTERNAL_ERROR count: 0`.
+- Full integration suite (DB verified): `node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.integration.config.cjs --runInBand --testTimeout=30000` → PASS — 55 suites, 875 tests (259.823 s). Exit 0.
+
+### Decisions applied / preserved
+- D1-A+D2-A, E1-A+E2-A+E3-A, H1-A+H2-A verified as matching existing implementation (no code changes). G1-A deferred/blocked (no platform auth). I1-A implemented; I2-A deferred.

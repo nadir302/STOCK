@@ -296,3 +296,10 @@
 - Tests: `test/h-transportation-delivery.integration-spec.ts` (4 PASS) covers happy lifecycle + exception/resolve/proof + audit/events, unposted/cross-tenant rejection + permission/idempotency replay/conflict, cancel-from-DRAFT/proof validation, API idempotency/DTO validation/cross-tenant 404.
 - Regression fixed during gate: transportation DTO used missing `PaginationQueryDto` import and wrong pagination helper shape (adapted to existing `parseCursorPagination/applyCursorPagination` API); OpenAPI generator regex swallowed empty `extends` DTO classes (rewrote DTOs as explicit classes) and emitted missing `FleetStatusDto` refs (inlined literal union types); contract path assertions corrected to `:id` style.
 - Not implemented (outside minimum / policy needed): route optimization, GPS tracking, carrier integrations, POD signature capture, partial delivery quantities, multi-leg handoff, post-dispatch cancellation/return-to-stock policy.
+
+### I1-A - Missing cost basis guard (approved decision)
+- Additive migration `20261222110000_i_missing_cost_basis_guard`: replaces `post_production_order` to require valid ProductCost basis for each consumed component before posting movements.
+- Policy (approved I1-A): missing ProductCost row OR null/negative averageCost => reject with `production_cost_basis_missing` (409 CONFLICT, mapped in `db-error.ts`). Legitimate zero averageCost is allowed when ProductCost row exists with averageCost >= 0.
+- No movement/stock/cost/audit/production-status side effects on rejection (guard is before `post_production()` and transactional).
+- Regression: `i-missing-cost-basis.integration-spec.ts` (5 PASS). Updated existing production tests to provide valid cost basis where they previously relied on uncosted consumption.
+- Finance scope deferred (I2-A): no FIFO/landed cost/COGS/subledger.

@@ -89,7 +89,7 @@ describe('DB-6 manufacturing (runtime)', () => {
     opts: { lotId?: string | null; serialIds?: string[] | null } = {},
   ): Promise<string> {
     const mk = movementKey('seed');
-    return postMovement(runtime, {
+    const movementId = await postMovement(runtime, {
       orgId: fx.org.id,
       actorId: fx.actor.id,
       key: mk.key,
@@ -103,6 +103,22 @@ describe('DB-6 manufacturing (runtime)', () => {
       destinationState: 'ON_HAND',
       serialIds: opts.serialIds ?? null,
     });
+    // I1-A: production consumption requires valid ProductCost basis. Seed a deterministic
+    // weighted-average cost for test fixtures that use inventory receipt movements.
+    await owner.query(
+      `INSERT INTO "ProductCost" ("organizationId","productId","averageCost","lastReceiptCost","totalQty","totalValue")
+       VALUES ($1,$2,10,10,$3::numeric,($3::numeric * 10))
+       ON CONFLICT ("organizationId","productId") DO UPDATE SET
+         "totalQty" = "ProductCost"."totalQty" + EXCLUDED."totalQty",
+         "totalValue" = "ProductCost"."totalValue" + EXCLUDED."totalValue",
+         "averageCost" = CASE WHEN ("ProductCost"."totalQty" + EXCLUDED."totalQty") > 0
+           THEN ("ProductCost"."totalValue" + EXCLUDED."totalValue") / ("ProductCost"."totalQty" + EXCLUDED."totalQty")
+           ELSE 0 END,
+         "lastReceiptCost" = 10,
+         "updatedAt" = CURRENT_TIMESTAMP`,
+      [fx.org.id, productId, String(qty)],
+    );
+    return movementId;
   }
 
   async function seedSerials(

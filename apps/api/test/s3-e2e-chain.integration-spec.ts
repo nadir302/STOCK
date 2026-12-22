@@ -90,7 +90,7 @@ describe('S3 E2E chain (integration)', () => {
 
     // 2) Goods receipt -> post
     const grn = (await post('/goods-receipts', token, { purchaseOrderId: po.id, receiptNumber: 'GRN-S3-1' }).expect(201)).body;
-    const grnLine = (await post('/goods-receipts/lines', token, { goodsReceiptId: grn.id, purchaseOrderLineId: pol.id, lineNo: 1, receivedQuantity: '10' }).expect(201)).body;
+    const grnLine = (await post('/goods-receipts/lines', token, { goodsReceiptId: grn.id, purchaseOrderLineId: pol.id, lineNo: 1, receivedQuantity: '10', unitCost: '10' }).expect(201)).body;
     await post('/goods-receipts/submit', token, { goodsReceiptId: grn.id }).expect(201);
     await post('/goods-receipts/post', token, { goodsReceiptId: grn.id }).expect(201);
     expect(await bal(org.id, rm.id)).toBe(10);

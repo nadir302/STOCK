@@ -34,7 +34,7 @@ This document records limitations that are intentionally not represented as comp
 | 06 Quality beyond minimum baseline | Goods receipt quality inspection minimum baseline implemented (Slice E): `QualityInspection`/`InspectionItem`, PENDING/PASSED/FAILED/QUARANTINED, QUARANTINE_RELEASE/SCRAP/SUPPLIER_RETURN on approval, SoD, audit, permissions. | Inspection plans/sampling, CAPA/non-conformance lifecycle, partial-line/quantity inspection, reopen/re-inspection, return/manufacturing gating, quality reporting. | Existing baseline only; quarantine/UNQUARANTINE movements exist through inventory API; no CAPA/planning module. |
 | 11 Transportation | No schema/API/tests. | Scope (carrier/vehicle/route/waybill/tracking), cost/GL integration, permissions. | None implemented; avoid inventing schema. |
 | 12 Delivery | No delivery/dispatch module (sales shipment is not full delivery management). | Delivery notes, dispatch planning, proof-of-delivery, status model, integration with sales/transport. | Sales shipment exists as outbound execution primitive. |
-| 14 Finance/Costing (beyond I scope) | Weighted-average ProductCost + inventory valuation implemented (scoped). No full finance module. | FIFO/specific identification, COGS timing, landed costs, tax/currency, posting rules/corrections, GL integration. | Quantity/weighted-average value reporting exists; do not infer full financial accounting. |
+| 14 Finance/Costing (beyond I scope) | Weighted-average ProductCost + inventory valuation implemented (scoped). I1-A missing-cost production guard enforced. No full finance module. | FIFO/specific identification, COGS timing, landed costs, tax/currency, posting rules/corrections, GL integration. | Quantity/weighted-average value reporting exists; do not infer full financial accounting. |
 | 15 Analytics/AI | No analytics/AI; read-only operational reports exist (J). | KPI/report definitions beyond J, AI scope, feature flags, permissions, audit, data-safety policy. | Existing J reports are operational/read-only. |
 | 10 Reporting / KPIs (beyond J) | Scoped read-only reports implemented. | Additional KPIs, aggregation periods, exports, finance/quality/transport KPIs. | Existing J reports only. |
 
@@ -45,7 +45,7 @@ This document records limitations that are intentionally not represented as comp
 - **Manufacturing:** BOM archive is exposed and tested; no BOM/order detail GET by id; production order has no submit/approve/cancel workflow (DEF-30); no quantity scaling/multi-level BOM/co-products/scrap (DEF-31).
 - **Inventory:** adjustments/counts/discrepancies/transfer workflow endpoints exist. Remaining: reservation expiry operational policy/scheduler hardening beyond tests, richer operator UX/reporting.
 - **Traceability:** lot/serial/document traceability is read-only and tenant-scoped. Lot genealogy production-output-lot linkage and some document trace type integration coverage remain partial; no recall impact/export report.
-- **Costing:** weighted-average only. Missing ProductCost fallback is explicit assumption; no FIFO; no landed cost/tax/currency.
+- **Costing:** weighted-average only. I1-A enforces missing/invalid ProductCost basis block on production consumption (legitimate zero allowed when ProductCost row exists). No FIFO; no landed cost/tax/currency.
 
 ## 5. Security & operational limitations
 
@@ -84,7 +84,7 @@ This document records limitations that are intentionally not represented as comp
 ## 7. Product/policy decisions still required
 
 1. Returns inspection/disposition policy extensions beyond Slice D minimum baseline (partial/reopen/cancellation, SupplierReturn document integration, return gating breadth).
-2. Finance/costing valuation policy beyond weighted-average (FIFO/specific ID, landed cost, tax/currency, COGS timing) and confirmation of missing ProductCost fallback.
+2. Finance/costing valuation policy beyond weighted-average (FIFO/specific ID, landed cost, tax/currency, COGS timing, COGS/subledger) and confirmation of standard/fallback costing policy for receipts without unitCost.
 3. Quality module extensions beyond Slice E minimum baseline (inspection plans/sampling, CAPA/non-conformance, partial/reopen, broader gating).
 4. Platform-wide org creation authorization + design.
 5. Transportation/Delivery scope.

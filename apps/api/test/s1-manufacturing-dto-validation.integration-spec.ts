@@ -134,6 +134,12 @@ describe('S1A manufacturing write DTO validation', () => {
     const bomId = await makeActivatedBom('POST');
     const order = await post('/api/v1/manufacturing/orders', { orderNumber: 'MO-POST-1', bomId, destinationWarehouseId: whId, destinationLocationId: locId }).expect(201);
     await post('/api/v1/manufacturing/orders/components', { orderId: order.body.id, lineNo: 1, componentProductId: componentId, quantity: '2', sourceWarehouseId: whId, sourceLocationId: locId }).expect(201);
+    // I1-A: production consumption requires valid ProductCost basis for component.
+    await owner.query(
+      `INSERT INTO "ProductCost" ("organizationId","productId","averageCost","lastReceiptCost","totalQty","totalValue") VALUES ($1,$2,5,5,100,500)
+       ON CONFLICT ("organizationId","productId") DO UPDATE SET "averageCost"=5, "lastReceiptCost"=5, "totalQty"=100, "totalValue"=500, "updatedAt"=CURRENT_TIMESTAMP`,
+      [orgId, componentId],
+    );
 
     // invalid post
     await post('/api/v1/manufacturing/orders/post', {}).expect(400);
