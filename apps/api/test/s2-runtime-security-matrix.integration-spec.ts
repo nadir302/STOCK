@@ -7,9 +7,15 @@
  * Separation-of-duties checks are included for approval/reject endpoints.
  *
  * Route count and assertion counts are recorded in the test output.
+ *
+ * Diagnosis (2026-12-22): default 5000ms Jest timeout killed the cross-tenant
+ * loop mid-flight; in-flight requests then logged INTERNAL_ERROR during app
+ * teardown. Verified with adequate timeout: 5/5 PASS, 29.8s, INTERNAL_ERROR
+ * count 0 (no real 500 responses). Fix: explicit evidence-based timeout +
+ * per-route it.each for diagnosability, plus INTERNAL_ERROR count reporting.
  */
 // @ts-ignore
-import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
+import { afterAll, beforeAll, describe, expect, it, jest } from '@jest/globals';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
@@ -72,6 +78,8 @@ const ALL_PERMS = [
   'returns.read','returns.manage_customer_return','returns.manage_supplier_return',
   'users.read','users.manage','roles.read','roles.manage',
 ];
+
+jest.setTimeout(30_000); // evidence-based: sequential 141-route matrix completed in ~30s on stockflow_test (5/5 PASS, 0 INTERNAL_ERROR)
 
 describe('Slice A exhaustive runtime security matrix', () => {
   let owner: Pool;
@@ -234,7 +242,6 @@ describe('Slice A exhaustive runtime security matrix', () => {
     b.targetUserId = userBId;
   });
 
-  afterAll(async () => { await app?.close(); await owner?.end(); });
   type Case = {
     key: string;
     make: (ids: Record<string,string>) => { method: 'GET'|'POST'; path: string; body?: Record<string, unknown>; idempotent?: boolean };
@@ -419,6 +426,12 @@ describe('Slice A exhaustive runtime security matrix', () => {
   }
   const allCases = cases();
 
+  const caseByKey = new Map(allCases.map((c) => [c.key, c]));
+  const route401 = routes.filter((r) => !r.public);
+  const route403 = routes.filter((r) => !r.public && !r.self);
+  const routeCrossTenant = routes.filter((r) => !r.public && !r.self);
+  let internalErrorCount = 0;
+
   it('covers every registered route exactly once', () => {
     const caseKeys = allCases.map((c) => c.key).sort();
     const routeKeys = routes.map((r) => r.key).sort();
@@ -429,36 +442,34 @@ describe('Slice A exhaustive runtime security matrix', () => {
     });
   });
 
-  it('401 unauthenticated for every non-public route', async () => {
-    const failures: string[] = [];
-    for (const route of routes) {
-      if (route.public) continue;
-      const c = allCases.find((x) => x.key === route.key);
-      if (!c) { failures.push(`${route.key}: no case`); continue; }
-      const req = c.make(b);
-      let r = api()[req.method.toLowerCase() as 'get'|'post'](req.path);
-      if (req.idempotent) r = r.set('Idempotency-Key', randomUUID());
-      if (req.body) r = r.send(req.body);
-      const res = await r;
-      if (res.status !== 401) failures.push(`${route.key}: expected 401 got ${res.status} code=${res.body?.error?.code}`);
-    }
-    expect(failures).toEqual([]);
+  it('prints route/test count summary', () => {
+    const summary = { routes: routes.length, cases: allCases.length, tests401: route401.length, tests403: route403.length, testsCrossTenant: routeCrossTenant.length };
+    console.log('SECURITY_MATRIX_COUNTS ' + JSON.stringify(summary));
+    expect(summary.routes).toBe(summary.cases);
   });
 
-  it('403 missing permission for every permission-gated route', async () => {
-    const failures: string[] = [];
-    for (const route of routes) {
-      if (route.public || route.self) continue;
-      const c = allCases.find((x) => x.key === route.key);
-      if (!c) { failures.push(`${route.key}: no case`); continue; }
-      const req = c.make(b);
-      let r = api()[req.method.toLowerCase() as 'get'|'post'](req.path).set(auth(tokenANoPerms));
-      if (req.idempotent) r = r.set('Idempotency-Key', randomUUID());
-      if (req.body) r = r.send(req.body);
-      const res = await r;
-      if (res.status !== 403) failures.push(`${route.key}: expected 403 got ${res.status} code=${res.body?.error?.code}`);
-    }
-    expect(failures).toEqual([]);
+  it.each(route401.map((r) => [r.key]))('401 unauthenticated: %s', async (key: string) => {
+    const c = caseByKey.get(key);
+    if (!c) throw new Error(`missing case for ${key}`);
+    const req = c.make(b);
+    let r = api()[req.method.toLowerCase() as 'get' | 'post'](req.path);
+    if (req.idempotent) r = r.set('Idempotency-Key', randomUUID());
+    if (req.body) r = r.send(req.body);
+    const res = await r;
+    if (res.status >= 500) { internalErrorCount += 1; console.error('INTERNAL_ERROR_ROUTE_401', key, res.status, JSON.stringify(res.body).slice(0, 200)); }
+    expect(res.status).toBe(401);
+  });
+
+  it.each(route403.map((r) => [r.key]))('403 missing permission: %s', async (key: string) => {
+    const c = caseByKey.get(key);
+    if (!c) throw new Error(`missing case for ${key}`);
+    const req = c.make(b);
+    let r = api()[req.method.toLowerCase() as 'get' | 'post'](req.path).set(auth(tokenANoPerms));
+    if (req.idempotent) r = r.set('Idempotency-Key', randomUUID());
+    if (req.body) r = r.send(req.body);
+    const res = await r;
+    if (res.status >= 500) { internalErrorCount += 1; console.error('INTERNAL_ERROR_ROUTE_403', key, res.status, JSON.stringify(res.body).slice(0, 200)); }
+    expect(res.status).toBe(403);
   });
 
   it('separation-of-duties: approver cannot be creator for PO/SO approval and reject', async () => {
@@ -488,42 +499,44 @@ describe('Slice A exhaustive runtime security matrix', () => {
     expect([400, 403, 409]).toContain(selfRejectSo.status);
   });
 
-  it('cross-tenant resource access returns uniform 404 (or list isolation) for every applicable route', async () => {
-    const failures: string[] = [];
-    for (const route of routes) {
-      if (route.public || route.self) continue;
-      const c = allCases.find((x) => x.key === route.key);
-      if (!c) { failures.push(`${route.key}: no case`); continue; }
-      const req = c.make(b); // uses tenant B resource IDs
-      let r = api()[req.method.toLowerCase() as 'get'|'post'](req.path).set(auth(tokenA)); // caller is tenant A
-      if (req.idempotent) r = r.set('Idempotency-Key', randomUUID());
-      if (req.body) r = r.send(req.body);
-      const res = await r;
-
-      if (c.crossTenant === 'list' || c.crossTenant === 'no-resource') {
-        // List endpoints: must not leak tenant B data. For no-resource commands (create), caller tenant owns created resource; 404 is not applicable.
-        if (c.crossTenant === 'list') {
-          if (res.status !== 200) { failures.push(`${route.key}: list expected 200 got ${res.status}`); continue; }
-          const items = Array.isArray(res.body) ? res.body : res.body?.items;
-          const ids = Array.isArray(items) ? (items as Array<{ id?: string }>).map((x) => x?.id).filter((v): v is string => typeof v === "string") : [];
-          const leaked = Object.values(b).filter((id) => ids.includes(id));
-          if (leaked.length > 0) failures.push(`${route.key}: leaked tenant B ids ${leaked.join(',')}`);
-        } else {
-          // no-resource create: should not 500; may succeed (creates in A tenant) or 400 validation. Not a cross-tenant leak.
-          if (res.status >= 500) failures.push(`${route.key}: unexpected 5xx ${res.status}`);
-        }
-        continue;
-      }
-
-      if (c.crossTenant === 'path-resource' || c.crossTenant === 'body-resource') {
-        if (res.status !== 404) {
-          failures.push(`${route.key}: expected 404 got ${res.status} code=${res.body?.error?.code} body=${JSON.stringify(res.body).slice(0,180)}`);
-        } else if (res.body?.error?.code !== 'RESOURCE_NOT_FOUND') {
-          failures.push(`${route.key}: 404 but wrong code ${res.body?.error?.code}`);
-        }
-      }
+  it.each(routeCrossTenant.map((r) => [r.key]))('cross-tenant: %s', async (key: string) => {
+    const c = caseByKey.get(key);
+    if (!c) throw new Error(`missing case for ${key}`);
+    const req = c.make(b); // uses tenant B resource IDs
+    let r = api()[req.method.toLowerCase() as 'get' | 'post'](req.path).set(auth(tokenA)); // caller is tenant A
+    if (req.idempotent) r = r.set('Idempotency-Key', randomUUID());
+    if (req.body) r = r.send(req.body);
+    const res = await r;
+    if (res.status >= 500) {
+      internalErrorCount += 1;
+      console.error('INTERNAL_ERROR_ROUTE', key, res.status, JSON.stringify(res.body).slice(0, 300));
     }
-    expect(failures).toEqual([]);
+
+    if (c.crossTenant === 'list' || c.crossTenant === 'no-resource') {
+      // List endpoints: must not leak tenant B data. For no-resource commands (create), caller tenant owns created resource; 404 is not applicable.
+      if (c.crossTenant === 'list') {
+        expect(res.status).toBe(200);
+        const items = Array.isArray(res.body) ? res.body : res.body?.items;
+        const ids = Array.isArray(items) ? (items as Array<{ id?: string }>).map((x) => x?.id).filter((v): v is string => typeof v === 'string') : [];
+        const leaked = Object.values(b).filter((id) => ids.includes(id));
+        expect(leaked).toEqual([]);
+      } else {
+        // no-resource create: should not 500; may succeed (creates in A tenant) or 400 validation. Not a cross-tenant leak.
+        expect(res.status).toBeLessThan(500);
+      }
+      return;
+    }
+
+    // crossTenant: path-resource or body-resource
+    expect(res.status).toBe(404);
+    expect(res.body?.error?.code).toBe('RESOURCE_NOT_FOUND');
+  });
+
+  afterAll(async () => {
+    console.log('INTERNAL_ERROR count: ' + internalErrorCount);
+    expect(internalErrorCount).toBe(0);
+    await app?.close();
+    await owner?.end();
   });
 });
 
