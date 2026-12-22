@@ -16,7 +16,7 @@
 - Slice E approval uses deterministic per-item leg numbers (`inventory_apply_movement` legNo) inside the approval transaction; replay returns the same inspection/item ids and does not create extra movements or audit rows.
 
 ## Evidence
-- Full integration suite PASS (53 suites / 818 tests) including idempotency contract/property tests (`p1b-idempotency-contract`, `p1b-concurrency-idempotency`, defect regression tests) and `e-quality-inspection.integration-spec.ts` (replay/conflict for create/record/approve, API 409 `IDEMPOTENCY_PAYLOAD_MISMATCH`).
+- Full integration suite PASS (54 suites / 870 tests, current baseline) including idempotency contract/property tests (`p1b-idempotency-contract`, `p1b-concurrency-idempotency`, defect regression tests), `e-quality-inspection.integration-spec.ts`, and `h-transportation-delivery.integration-spec.ts` (replay/conflict for create/dispatch/exception/resolve/confirm/cancel paths where exercised).
 - `contract-api.integration-spec.ts` PASS.
 - `openapi-contract.integration-spec.ts` + `s1-security-route-audit.integration-spec.ts`: PASS (2 suites / 5 tests).
 

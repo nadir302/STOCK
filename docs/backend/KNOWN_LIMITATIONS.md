@@ -14,7 +14,7 @@ This document records limitations that are intentionally not represented as comp
 | Catalog/Warehouse mutations (C) | **IMPLEMENTED (scoped)** | Product/warehouse/location/category/unit/zone update+archive/create/list flows; SKU immutable; tracking-lock rules; cursor pagination compat (raw arrays preserved when no cursor/limit params). |
 | Customer return inspection/disposition (D) | **IMPLEMENTED (minimum baseline)** | Customer return lines only, POSTED + QUARANTINED, full-line quantity; RESTOCK -> QUARANTINE_RELEASE, SCRAP -> SCRAP, RETURN_TO_SUPPLIER -> inventory-side SUPPLIER_RETURN (no SupplierReturn document); SoD; idempotent API. Additive migration 20261221240000. |
 | Goods receipt quality inspection (E) | **IMPLEMENTED (minimum authorized baseline)** | `QualityInspection`/`InspectionItem` for POSTED goods receipts with QUARANTINED lines; PENDING/PASSED/FAILED/QUARANTINED; approval atomically posts QUARANTINE_RELEASE for PASSED, SCRAP/SUPPLIER_RETURN for FAILED dispositions, none for QUARANTINED; SoD approver != creator/recorder; permissions `quality.read`/`quality.inspect`/`quality.approve`; additive migration 20261221250000. No inspection plans/sampling/CAPA/partial/reopen; goods receipts only. |
-| Runtime security matrix (A) | **IMPLEMENTED** | Runtime matrix covers 147 routes (401/403/uniform 404 cross-tenant/validation/idempotency where applicable); `INTERNAL_ERROR count: 0`. |
+| Runtime security matrix (A) | **IMPLEMENTED** | Runtime matrix covers 163 routes (401/403/uniform 404 cross-tenant/validation/idempotency where applicable); `INTERNAL_ERROR count: 0` (Slice H baseline). |
 | Weighted-average costing + valuation (I) | **IMPLEMENTED (scoped)** | GRN unit cost -> ProductCost weighted average; production consumption stamped via StockMovementCost sidecar; inventory valuation report. FIFO not implemented. Missing-cost fallback is an explicit assumption (see §6). |
 | Read-only reporting (J) | **IMPLEMENTED (scoped)** | Inventory valuation/movements, receipt/issue/transfer history, production-consumption-variance (operational proxy), supplier-performance (minimal), expiring-lots. `reports.read` required. |
 
@@ -49,7 +49,7 @@ This document records limitations that are intentionally not represented as comp
 
 ## 5. Security & operational limitations
 
-- **Runtime security matrix:** covers 147 routes (A DONE). Still not a substitute for penetration testing/fuzzing.
+- **Runtime security matrix:** covers 163 routes (A DONE, current baseline). Still not a substitute for penetration testing/fuzzing.
 - **RLS not adopted (DEF-07):** tenant isolation relies on authenticated-context scoping, composite tenant FKs, DB functions/privileges; no row-level security evaluation ADR/test yet.
 - **Platform-admin boundary (DEF-02/03/05):** platform admin API not implemented; tenant-scoped admin exists.
 - **Login throttle (P0-B-THROTTLE-01):** burst protection; slower distributed guessing below threshold remains possible.
@@ -67,7 +67,7 @@ This document records limitations that are intentionally not represented as comp
 | DEF-01..05 | User/role access-management service audit tests and platform-admin auth/API tests unavailable for platform boundary (tenant-scoped admin exists). |
 | DEF-06 | Audit metadata nested JSON DB check limitation (owner direct SQL only). |
 | DEF-07 | RLS evaluation/adoption not done. |
-| DEF-08 | Request-layer tenant isolation matrix is broad (147 routes) but not a pen test. |
+| DEF-08 | Request-layer tenant isolation matrix is broad (163 routes) but not a pen test. |
 | DEF-09 | `pg` deprecation warning regression/upgrade deferred. |
 | DEF-10..12 | CI fresh deploy, migration rollback/backup restore, load/performance tests not implemented. |
 | DEF-19 | `@ts-ignore` on `@jest/globals` imports in integration specs remains due to ESM/ts-jest/tsconfig typing. |

@@ -10,8 +10,8 @@
 - TypeScript (`tsc --noEmit`): **PASS** (exit 0).
 - Unit tests (`jest --runInBand`, default `jest.config.cjs`): **PASS** (4 suites / 24 tests).
 - Focused Slice E integration tests (`e-quality-inspection.integration-spec.ts`): **PASS** (1 suite / 8 tests).
-- Full integration suite (`jest.integration.config.cjs --runInBand --testTimeout=60000`, fresh DB): **PASS** (53 suites / 818 tests, exit 0, 437.527 s).
-- Runtime security matrix: **PASS** (147 routes / 431 tests, `INTERNAL_ERROR count: 0`, included in full suite).
+- Full integration suite (`jest.integration.config.cjs --runInBand --testTimeout=30000`, fresh DB, stockflow_test): **PASS** (54 suites / 870 tests, exit 0, 484.082 s). First run hit pre-existing 5s default-timeout flake in `db3b-reconciliation-property.integration-spec.ts` (200-op case); isolated + rerun with 30s PASS.
+- Runtime security matrix: **PASS** (163 routes / 479 tests, `INTERNAL_ERROR count: 0`, included in full suite).
 - OpenAPI contract/route coverage: **PASS** (147 operations / 76 schemas, regenerated from source; contract + route audit 2 suites / 5 tests).
 - No production-readiness claim.
 
@@ -19,7 +19,7 @@
 
 | Slice | Status | Evidence / notes |
 |---|---|---|
-| A Security/runtime hardening | DONE (targeted) | Runtime security matrix covers 147 routes (401/403/cross-tenant 404/validation/idempotency where applicable). Cross-tenant DB not-found mapped to uniform 404 `RESOURCE_NOT_FOUND`. |
+| A Security/runtime hardening | DONE (targeted) | Runtime security matrix covers 163 routes (401/403/cross-tenant 404/validation/idempotency where applicable, current baseline). Cross-tenant DB not-found mapped to uniform 404 `RESOURCE_NOT_FOUND`. |
 | B DB-3b HTTP surface (adjustments/counts/discrepancies) | DONE (targeted) | 15 endpoints wired with DTOs/service/controller; integration tests present; matrix/OpenAPI covered. |
 | C Catalog/warehouse mutations | DONE (targeted) | Update/archive/create/list endpoints; SKU immutable (409); tracking-lock check; WarehouseZone CRUD; cursor pagination compat; additive migration 20261221190000. |
 | D Returns inspection/disposition | DONE (minimum baseline, scoped) | Additive migration `20261221240000_d_return_disposition`: `CustomerReturnDisposition` for POSTED customer return lines with destinationState=QUARANTINED; RESTOCK -> `QUARANTINE_RELEASE`, SCRAP -> `SCRAP`, RETURN_TO_SUPPLIER -> inventory-side `SUPPLIER_RETURN` (no SupplierReturn document); SoD inspector!=approver; idempotent API create/approve; 6 tests PASS. No cancellation/partial disposition/reopen. |

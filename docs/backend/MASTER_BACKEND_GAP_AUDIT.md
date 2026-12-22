@@ -4,7 +4,7 @@
 
 ## Closed / implemented (with tests)
 - DB-0..DB-6 schema + runtime functions/migrations (historical, untouched).
-- S1 hardening slices, DTO validation, error/idempotency contract tests, security matrix (147 routes), route audit.
+- S1 hardening slices, DTO validation, error/idempotency contract tests, security matrix (163 routes, current baseline), route audit.
 - S4 lifecycle closure, traceability.
 - A cross-tenant hardening (uniform 404).
 - B DB-3b HTTP endpoints (adjustments/counts/discrepancies).
