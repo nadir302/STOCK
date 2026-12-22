@@ -1,54 +1,171 @@
 # Business Decisions Required (StockFlow 360 Backend)
 
-Status: **NOT APPROVED**. These items are documented blockers/decision points only. No business rule was invented in code.
+Status: **NOT APPROVED**. These are decision proposals only. No speculative business rule was implemented in code. Historical migrations and verified behavior remain unchanged.
 
-## D — Customer return disposition (and supplier-return linkage)
+Repository baseline (verified): `backend-finish` @ `239857c0d698b34768eb9afe706d2654d81a9415` (clean).
 
-**Current implementation (verified):** `CustomerReturnDisposition` exists for POSTED customer return lines with `destinationState=QUARANTINED`, full line quantity, one disposition per line. Approval is atomic, idempotent, tenant-scoped, permissioned (`returns.manage_customer_return`), SoD-enforced, and audited. RESTOCK posts `QUARANTINE_RELEASE` (QUARANTINED -> ON_HAND). SCRAP posts `SCRAP` from QUARANTINED. `RETURN_TO_SUPPLIER` posts inventory-side `SUPPLIER_RETURN` movement from QUARANTINED only (no `SupplierReturn` procurement document created).
+## D1 — Customer return disposition policy (returns / inventory / supplier linkage)
 
-**Missing / decision needed:**
-1. **SupplierReturn procurement document on RETURN_TO_SUPPLIER disposition** — create linked `SupplierReturn`/lines automatically, or keep inventory-only movement? Impact: procurement/commercial traceability, supplier debit/claim workflow, reconciliation. Safe default: keep inventory-only movement until supplier-return workflow/policy is defined; expose explicit linkage requirement.
-2. **Partial disposition / multiple dispositions per return line** — currently full quantity, one disposition. Impact: real returns may need split decisions. Safe default: remain blocked; require line-split or quantity-based disposition model.
-3. **Cancellation/reopen of disposition** — currently immutable after approval. Impact: operator correction flow. Safe default: remain blocked; require reversal/compensating workflow with audit/SoD.
+**Current behavior (verified):** `create_customer_return_disposition` / `approve_customer_return_disposition` (`20261221240000_d_return_disposition`) allow disposition only for POSTED customer returns with QUARANTINED lines, full line quantity, one disposition per line. Approval is atomic, idempotent (`return_disposition.create/approve`), tenant-scoped, permissioned (`returns.manage_customer_return`), SoD-enforced, audited. RESTOCK => `QUARANTINE_RELEASE` (QUARANTINED->ON_HAND). SCRAP => `SCRAP`. RETURN_TO_SUPPLIER => inventory-side `SUPPLIER_RETURN` movement only (no `SupplierReturn` document).
 
-## E — Goods receipt quality inspection
+**Missing behavior:** SupplierReturn document linkage; partial quantity disposition; multiple dispositions per line; cancel/reopen/reverse disposition.
 
-**Current implementation (verified):** `QualityInspection`/`InspectionItem` for POSTED goods receipts with QUARANTINED lines only; one inspection per GRN; one item per quarantine line; full quantity. Decisions PENDING/PASSED/FAILED/QUARANTINED; FAILED requires SCRAP or RETURN_TO_SUPPLIER. Approval is atomic, idempotent, tenant-scoped, permissioned (`quality.approve`), SoD-enforced (approver != creator and != any recorder), audited. PASSED releases via `QUARANTINE_RELEASE`; FAILED+SCRAP posts `SCRAP`; FAILED+RETURN_TO_SUPPLIER posts inventory-side `SUPPLIER_RETURN` (no SupplierReturn document); QUARANTINED remains quarantined.
+**Options:**
+- D1-A (recommended safe default): Keep inventory-only RETURN_TO_SUPPLIER movement; do **not** auto-create SupplierReturn. Add explicit `supplierReturnId` linkage only when a user creates a SupplierReturn separately (future). Keep one disposition per line, full quantity, immutable after approval.
+- D1-B: Auto-create SupplierReturn draft/document on RETURN_TO_SUPPLIER approval. Requires supplier/PO linkage rules and document ownership semantics.
+- D1-C: Allow partial/multiple dispositions by quantity split (new disposition lines/quantities, remaining quantity tracking, concurrency locks).
 
-**Missing / decision needed:**
-1. **Sampling / partial inspection / split quantities** — currently full-line only. Impact: QC operations and throughput. Safe default: blocked until sampling policy and quantity model are defined.
-2. **CAPA / non-conformance workflow** — not implemented. Impact: regulated quality management. Safe default: blocked; requires separate domain model.
-3. **Reopen/re-inspection/cancellation** — terminal after approval. Impact: correction handling. Safe default: blocked; require compensating/audit policy.
-4. **SupplierReturn document on RETURN_TO_SUPPLIER** — same as D.
-5. **Quality gates for returns/manufacturing outputs** — not implemented. Impact: broader quality coverage. Safe default: blocked until scope/policy approved.
+**Impact:**
+- DB: D1-A none. D1-B new FK/columns (`supplierReturnId`), transaction coupling, reversal rules. D1-C new quantity columns/constraints, unique-key redesign (`one per line` -> per line/sequence), movement quantity changes.
+- API: D1-B response adds linked document id; D1-C DTO adds quantity/line split fields and list/detail shape changes.
+- Permissions: reuse `returns.manage_customer_return`; D1-B may also require purchasing return permissions.
+- Idempotency: keep existing ops; D1-C may need new op or payload-shape versioning.
+- Audit: add `supplierReturnId` / split quantities / reversal metadata keys.
+- Tests: DB function + API + matrix + concurrency + cross-tenant + SoD + idempotency conflict/replay.
 
-## G — Organization administration / platform tenancy
+**Dependencies:** Customer returns, supplier returns, inventory movements, audit/idempotency allow-lists.
+**Authorized now:** No (business decision required). Independent safe work: none beyond existing baseline.
 
-**Current implementation (verified):** Tenant-scoped user invitation/acceptance, deactivation/reactivation, custom roles, permission grants/revocations, role assignments, audit-log reads, last-ORG_ADMIN protection. DB functions enforce permission/tenant checks.
+## D2 — Disposition cancellation / reopening
 
-**Missing / decision needed (BLOCKED):**
-1. **Platform authentication / platform admin model** — no platform auth exists. Impact: cannot safely expose cross-tenant org provisioning.
-2. **Platform-wide organization creation/provisioning workflow** — blocked by (1). Safe default: keep blocked; do not fake platform auth or bypass tenant boundaries.
+**Current behavior:** Disposition row/approval is immutable (`return_disposition_immutable` trigger); no cancel/reopen.
 
-## H — Transportation / delivery
+**Options:**
+- D2-A (recommended): No reopen. Corrections via compensating movement/documented reversal workflow (new explicit command), with SoD and audit.
+- D2-B: Allow reopen from PENDING only (before approval). Limited value.
+- D2-C: Allow reversal after approval with compensating stock movement and status trail.
 
-**Current implementation (verified):** Tenant-scoped Vehicle/Driver master records; `DeliveryShipment` linked 1:1 to existing POSTED same-tenant `SalesShipment`; lifecycle DRAFT->IN_TRANSIT->DELIVERED with IN_TRANSIT<->EXCEPTION (OPEN/RESOLVED, one open) and DRAFT->CANCELLED only; delivery proof requires `recipientName` + `deliveredAt` (immutable); append-only `ShipmentEvent`; idempotent/audited/permissioned DB functions.
+**Impact:** DB new state machine/audit fields/reversal function; API new endpoint; permissions/idempotency op (`return_disposition.reverse/cancel`); tests for stock reversal, double-reverse, SoD, tenant isolation.
+**Dependencies:** D1 quantity model, inventory movement reversal rules.
+**Authorized now:** No.
 
-**Missing / decision needed:**
-1. **Post-dispatch cancellation / return-to-stock / reversal policy** — currently DRAFT-only cancel. Impact: failed deliveries after dispatch. Safe default: keep blocked; require explicit operational/stock policy.
-2. **Partial delivery / split shipment / multi-leg** — currently 1:1 shipment to posted sales shipment. Impact: real logistics. Safe default: blocked.
-3. **Proof-of-delivery evidence requirements** — currently name+timestamp (+ optional note/reference). Signature/photo/GPS/carrier proof not implemented. Safe default: blocked until compliance/product requirement defined.
-4. **GPS/carrier/route optimization** — not implemented. Safe default: out of scope until integration contracts exist.
+## E1 — Quality inspection scope / partial / sampling
 
-## I — Inventory costing / financial policy
+**Current behavior (verified):** One inspection per POSTED GRN with QUARANTINED lines; one `InspectionItem` per quarantined GRN line, full quantity; record decision once; approval executes movements atomically.
 
-**Current implementation (verified):** Weighted-average `ProductCost` update on GRN post when `GoodsReceiptLine.unitCost` is provided. Production consumption stamps `StockMovementCost` using current `ProductCost.averageCost` (locked). Inventory valuation report uses `sum(onHandQuantity * averageCost)`. No FIFO/landed cost/COGS subledger.
+**Missing behavior:** Partial quantity inspection, sampling plans, split dispositions.
 
-**Missing / decision needed:**
-1. **Missing ProductCost at consumption** — current explicit assumption/fallback: consumption cost is stamped as 0 and ProductCost totals are not decremented when no ProductCost row exists. Impact: understated COGS/valuation, misstated margins, audit risk. Alternatives: (a) block consumption posting until cost exists; (b) require manual standard/fallback cost; (c) keep current explicit zero-cost fallback with reporting flag. Safe default recommendation: **(a) block** for production posting when cost basis is required by finance, or **(c)** only as an explicitly flagged temporary policy; do not silently keep unreviewed.
-2. **Landed cost / freight / duties / tax allocation** — not implemented. Impact: inaccurate inventory value. Safe default: blocked.
-3. **COGS recognition / accounting subledger / reversal accounting** — not implemented. Impact: finance integration. Safe default: blocked until accounting model approved.
+**Options:**
+- E1-A (recommended default): Keep full-line inspection for now; add explicit "inspection quantity == received quantity" invariant in docs/UI contract.
+- E1-B: Partial/split inspection lines by quantity. Requires line quantity model, remaining quantity, multiple items per GRN line, movement qty = approved qty.
+- E1-C: Sampling plans (AQL/sample size). Requires new master data and policy engine.
 
-## Cross-cutting
+**Impact:** D1-B/C style DB redesign (`InspectionItem` uniqueness/quantity fields), API DTO changes, idempotency payload changes, audit keys, heavy tests. C is a new module.
+**Dependencies:** GRN lines, inventory movements, product/lot/serial rules.
+**Authorized now:** No.
 
-- Any change that creates supplier-return documents, reopens closed quality/disposition decisions, changes costing fallback behavior, or adds post-dispatch cancellation must be treated as a business-policy change with migration/API/test/docs updates and explicit approval.
+## E2 — Quality non-conformance / CAPA / reopen
+
+**Current behavior:** No NCR/CAPA model; decided items immutable before approval; approval terminal.
+
+**Options:**
+- E2-A (recommended): Keep terminal approval; add NCR/CAPA as a separate future module with links to inspection IDs.
+- E2-B: Allow reopen/re-record before approval only.
+- E2-C: Full CAPA workflow (NCR, root cause, corrective/preventive actions, verification, closure).
+
+**Impact:** E2-A none now. E2-B DB trigger/state changes + audit/idempotency. E2-C new tables/functions/APIs/permissions/audit keys.
+**Dependencies:** Quality inspection, users/roles, audit.
+**Authorized now:** No.
+
+## E3 — Quality linkage / gates
+
+**Current behavior:** RETURN_TO_SUPPLIER is inventory-side only; no quality gates for returns/manufacturing.
+
+**Options:**
+- E3-A (recommended): Keep inventory-side RETURN_TO_SUPPLIER; no automatic gates. Document manual process.
+- E3-B: Block customer-return restock or manufacturing consumption based on quality status (policy-driven). Requires explicit gate rules per product/process.
+
+**Impact:** B affects inventory/manufacturing/returns DB functions and APIs; high regression risk.
+**Dependencies:** D1, manufacturing/returns workflows.
+**Authorized now:** No.
+
+## G1 — Platform authentication and organization provisioning (BLOCKED)
+
+**Current behavior (verified):** Tenant-scoped admin only (`admin_*` DB functions, `/admin/*` routes). No platform identity/auth model; platform-wide org creation absent.
+
+**Missing behavior:** Platform admin authentication, platform authorization, org provisioning/management API.
+
+**Options:**
+- G1-A (recommended): Separate platform principal model (`PlatformAdmin` already exists as table) + dedicated auth flow/session claims (`actorType=PLATFORM_ADMIN`), strict platform-only routes (`/platform/*`), audited provisioning function creating Organization + initial ORG_ADMIN invitation/user bootstrap.
+- G1-B: Reuse AppUser with special global role. Higher privilege-escalation risk; not recommended.
+
+**Impact:**
+- DB: platform session/auth functions, provisioning function, audit actions, maybe new idempotency ops (`platform.create_organization`, `platform.invite_org_admin`).
+- API: new auth/controller/module; no tenant orgId in platform routes.
+- Permissions: platform permission catalog separate from tenant permissions.
+- Security: highest risk; requires MFA/strong controls (out of scope to invent).
+- Tests: auth, privilege escalation, tenant isolation, audit, idempotency.
+**Dependencies:** Existing `PlatformAdmin` table, auth module, audit/idempotency.
+**Authorized now:** **No** (explicitly blocked until real platform identity/auth model is approved). 
+
+## H1 — Post-dispatch cancellation / return-to-stock
+
+**Current behavior (verified):** `cancel_delivery_shipment` allows DRAFT only. Dispatch sets IN_TRANSIT; delivery confirmation requires recipient+deliveredAt; exceptions are OPEN/RESOLVED.
+
+**Missing behavior:** Cancel after dispatch, return-to-stock, failed-delivery reversal.
+
+**Options:**
+- H1-A (recommended): Allow cancellation only before dispatch (current). For post-dispatch failure use EXCEPTION -> RESOLVE -> IN_TRANSIT or DELIVERED; no stock reversal.
+- H1-B: Add `CANCELLED_AFTER_DISPATCH` state with mandatory return-to-stock decision and inventory movement policy. Requires explicit stock ownership/location rules.
+- H1-C: Treat undelivered as customer-return initiation (separate workflow).
+
+**Impact:** DB state machine/trigger/function changes, possible inventory movements, new idempotency ops/audit keys, API endpoints/DTOs, tests for stock and concurrency.
+**Dependencies:** Sales shipment/inventory/returns policies.
+**Authorized now:** No.
+
+## H2 — Partial delivery / multi-leg / POD evidence
+
+**Current behavior:** 1:1 DeliveryShipment per posted SalesShipment; one proof with recipientName+deliveredAt; no GPS/carrier/signature.
+
+**Options:**
+- H2-A (recommended): Keep 1:1 proof-of-delivery baseline; add optional proof metadata fields only if already supported (proofReference exists).
+- H2-B: Partial deliveries/multi-leg shipments (new child shipment/leg model, quantities per leg).
+- H2-C: Carrier/GPS/signature integrations.
+
+**Impact:** B/C require major schema/API redesign and external integration contracts.
+**Dependencies:** Sales shipment lines, inventory, carriers, storage.
+**Authorized now:** No.
+
+## I1 — Missing ProductCost on consumption
+
+**Current behavior (verified):** GRN post updates weighted-average ProductCost when unitCost provided. Production consumption stamps `StockMovementCost` using current ProductCost; when no ProductCost row exists, consumption stamps zero unit/total cost and does not decrement ProductCost totals (explicit fallback assumption). Inventory valuation uses onHandQuantity * averageCost (missing row => 0).
+
+**Missing behavior:** Approved finance policy for missing cost basis.
+
+**Options:**
+- I1-A (recommended enterprise-safe): Block production posting/consumption costing when required ProductCost is missing; return deterministic business error. Requires backfill/standard-cost setup path.
+- I1-B: Allow with explicit configured fallback standard cost (tenant/product-level), audit fallback usage.
+- I1-C: Keep zero-cost fallback but mark/report as missing-cost exception (current behavior).
+
+**Impact:**
+- DB: A changes post_production_order to raise; B adds fallback source tables/fields; C keeps function but adds reporting/audit metadata.
+- API: new error mapping/docs; B needs config endpoints.
+- Permissions: B needs costing config permission.
+- Audit/idempotency: audit fallback/blocked reason; no new idempotency op unless new endpoint.
+- Tests: production posting blocked/fallback cases, valuation/reporting, concurrency.
+**Dependencies:** ProductCost, production posting, reports.
+**Authorized now:** **No** (would change accounting behavior; requires explicit approval).
+
+## I2 — Cost adjustments / COGS / landed cost
+
+**Current behavior:** Weighted average only; no landed cost, no COGS posting, no cost adjustment workflow.
+
+**Options:**
+- I2-A (recommended): Defer; document boundaries.
+- I2-B: Add manual cost adjustment with audit/approval/SoD.
+- I2-C: Add landed cost allocation and COGS subledger.
+
+**Impact:** B/C major schema/API/finance integration.
+**Dependencies:** Accounting policy, procurement, sales, production.
+**Authorized now:** No.
+
+## Independent tasks completed now (no business-rule invention)
+
+1. Verified git baseline is clean and matches expected HEAD/branch/identity.
+2. Reconciled and expanded `docs/backend/business-decisions-required.md` into implementation-ready decision proposals (D1-D2, E1-E3, G1, H1-H2, I1-I2) with DB/API/permission/idempotency/audit/test/dependency/authorization fields.
+3. No code/schema/API behavior changes made (no speculative policy changes).
+
+## Tasks still blocked
+
+- D1-D2, E1-E3, G1, H1-H2, I1-I2: all require explicit business/finance/security approval before implementation.
+- No remaining safe backend feature implementation identified that does not risk inventing policy or refactoring stable green paths.
