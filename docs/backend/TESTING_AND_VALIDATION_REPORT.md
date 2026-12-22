@@ -75,3 +75,42 @@
 ### Slice E status
 - **IMPLEMENTED (minimum authorized baseline):** Goods Receipt quality inspection for POSTED receipts with QUARANTINED lines; states `PENDING`/`PASSED`/`FAILED`/`QUARANTINED`; approval atomically executes `QUARANTINE_RELEASE` for PASSED, `SCRAP`/`SUPPLIER_RETURN` for FAILED dispositions, no movement for QUARANTINED; SoD (inspector/recorder != approver); tenant-isolated API and DB functions; idempotent replay/conflict; audit rows.
 - **NOT IMPLEMENTED (outside authorized minimum / policy decisions pending):** inspection plans/sampling, CAPA/non-conformance lifecycle, partial-line or partial-quantity disposition, re-inspection/approval reopening, dedicated `SupplierReturn` document creation for `RETURN_TO_SUPPLIER`, H transportation/delivery, platform-wide organization creation. Not production-ready.
+
+## Slice H — Transportation and Delivery (2026-12-22, `backend-finish`)
+
+### DB identity (verified before every DB-touching command)
+- `node -e "require('dotenv').config({path:'../../.env',quiet:true}); ..."` printed:
+  - `TEST_MIGRATION_DATABASE_URL path=/stockflow_test`
+  - `TEST_DATABASE_URL path=/stockflow_test`
+- Verified before: `prepare-test-db`, focused H jest run, route-audit/matrix/contract runs (DB-touching where applicable), full integration suite run, full integration suite rerun, isolated property-test rerun.
+
+### Migration / schema
+- Additive migration: `apps/api/prisma/migrations/20261221260000_h_transportation_delivery/migration.sql` (22 migrations total).
+- Adds `Vehicle`, `Driver`, `DeliveryShipment`, `DeliveryProof`, `DeliveryException` (OPEN/RESOLVED, one OPEN per shipment partial unique index), append-only `ShipmentEvent`; enums/status/transition guards; tenant composite FKs/uniques/indexes.
+- Idempotency allow-list rebuilt additively from Slice E baseline (104) + 10 H ops = 114: `vehicle.create/update`, `driver.create/update`, `delivery_shipment.create/dispatch/report_exception/resolve_exception/confirm_delivery/cancel`.
+- Audit allow-list rebuilt additively from Slice E baseline (61) + 10 H keys = 71: `vehicleId, driverId, shipmentId, shipmentEventId, deliveryProofId, deliveryExceptionId, recipientName, deliveredAt, eventType, proofReference` (SQL function + `src/audit/audit-metadata.ts` kept in sync).
+- Permissions seeded/granted to `ORG_ADMIN`: `transportation.read`, `transportation.manage_fleet`, `transportation.manage_shipment`, `transportation.confirm_delivery` (catalog total 47).
+- DB functions (SECURITY DEFINER, `SET search_path = pg_catalog, public`, in-DB permission/tenant/state checks, idempotency claim/complete, audit): `create_vehicle`, `update_vehicle`, `create_driver`, `update_driver`, `create_delivery_shipment`, `dispatch_delivery_shipment`, `report_delivery_exception`, `resolve_delivery_exception`, `confirm_delivery_shipment`, `cancel_delivery_shipment`. REVOKE ALL FROM PUBLIC on tables/functions; runtime gets SELECT on protected tables + EXECUTE on functions only.
+
+### Commands / results (real)
+- `node scripts/prepare-test-db.mjs` (apps/api, DB verified): PASS (22 migrations applied, incl. H).
+- `node node_modules/prisma/build/index.js generate` (apps/api): PASS.
+- `node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json` (apps/api): PASS (exit 0).
+- `node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.integration.config.cjs --runInBand --runTestsByPath test/h-transportation-delivery.integration-spec.ts` (DB verified): PASS — 1 suite, 4 tests.
+- `node scripts/generate-openapi.mjs` (apps/api): PASS — OpenAPI written (163 operations, 88 DTO schemas).
+- `node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.integration.config.cjs --runInBand --runTestsByPath test/openapi-contract.integration-spec.ts` : PASS — 1 suite, 3 tests.
+- `node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.integration.config.cjs --runInBand --runTestsByPath test/s1-security-route-audit.integration-spec.ts` (DB verified): PASS — 1 suite, 2 tests.
+- `node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.integration.config.cjs --runInBand --runTestsByPath test/s2-runtime-security-matrix.integration-spec.ts` (DB verified): PASS — 1 suite, 479 tests. `SECURITY_MATRIX_COUNTS {"routes":163,"cases":163,"tests401":160,"tests403":158,"testsCrossTenant":158}`. `INTERNAL_ERROR count: 0`.
+- `node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand` (apps/api, unit config default): PASS — 4 suites, 24 tests.
+- Full integration suite (DB verified): `node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.integration.config.cjs --runInBand` → FAIL 1 / PASS 53 suites, 869 passed / 1 failed / 870 total (468.341s). Sole failure: pre-existing timeout sensitivity `db3b-reconciliation-property.integration-spec.ts` "mixed-operation property run (200 ops)" exceeded Jest default 5s timeout (not an H regression).
+- Isolated confirmation (DB verified): same property test with `--testTimeout=30000` PASS — 1 suite, 4 tests (8.215s).
+- Full integration suite rerun (DB verified): `node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.integration.config.cjs --runInBand --testTimeout=30000` → PASS — 54 suites, 870 tests (484.082s).
+
+### Fixes during gate
+- TypeScript: replaced generic tagged-template `$queryRaw<Array<{id:string}>>` usage with cast form compatible with local TS config; fixed pagination helper usage to existing `parseCursorPagination/applyCursorPagination(items, limit, cursor, getId)` API.
+- OpenAPI: generator regex swallowed empty `extends` DTO classes (missed `CreateDriverDto`/`ListShipmentsQueryDto`) and emitted missing `FleetStatusDto` refs (type alias). Rewrote DTOs as explicit classes and inlined literal union status types; regenerated OpenAPI.
+- Contract test path style aligned to generator output (`:id` segments).
+- H integration test fixed to use actual helpers/signatures (`createActor` from inventory helpers, manual login, correct `SalesOrderLineInput` fields, `AuditLog.occurredAt`).
+
+### Not run
+- No push/deploy/merge. No DB-destructive reset outside `prepare-test-db` against verified `stockflow_test`.

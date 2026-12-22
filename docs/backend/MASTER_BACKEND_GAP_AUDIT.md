@@ -33,3 +33,8 @@
 - No frontend, no CI/CD, no Docker app image, no observability/alerting, no backup/restore drill, no load/perf tests.
 - RLS not adopted (tenant isolation by app/DB-function scoping).
 - No idempotency retention/cleanup policy.
+
+## Slice H update (2026-12-22, transportation / delivery minimum baseline)
+- Implemented: tenant-scoped Vehicle/Driver master records; DeliveryShipment 1:1 to existing POSTED same-tenant SalesShipment; lifecycle DRAFT->IN_TRANSIT->DELIVERED with IN_TRANSIT<->EXCEPTION (OPEN/RESOLVED) and DRAFT-only cancel; DeliveryProof (recipientName+deliveredAt); append-only ShipmentEvent; DB functions with permission/tenant/state/idempotency/audit; 16 API routes; 4 permissions; 10 idempotency ops; 10 audit keys.
+- Evidence (stockflow_test, DB name verified before every DB-touching command): prepare-test-db PASS (22 migrations incl. 20261221260000_h_transportation_delivery); prisma generate PASS; tsc PASS; h-transportation-delivery 4/4 PASS; OpenAPI regenerated 163 ops/88 schemas; openapi-contract 3/3 PASS; route-audit 2/2 PASS; runtime matrix 163 routes / 479 tests PASS, INTERNAL_ERROR count 0; unit 4 suites/24 tests PASS; full integration suite PASS 54 suites / 870 tests (484.082s, `--testTimeout=30000` rerun after pre-existing 5s-default-timeout flake in `db3b-reconciliation-property.integration-spec.ts` 200-op case; same test passed 4/4 isolated with 30s timeout; no H regression).
+- Remaining gaps (H): no GPS/carrier/route optimization/POD signature/partial delivery/multi-leg/post-dispatch cancellation policy. Broader program gaps unchanged (platform org creation, frontend/CI/Docker/observability/perf/backup, etc.).

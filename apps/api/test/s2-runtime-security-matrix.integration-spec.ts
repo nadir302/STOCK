@@ -40,13 +40,14 @@ import { ReportsController } from '../src/reports/reports.controller.js';
 import { TransfersController } from '../src/transfers/transfers.controller.js';
 import { AdminController } from '../src/admin/admin.controller.js';
 import { InvitationAcceptController } from '../src/admin/invitation-accept.controller.js';
+import { TransportationController } from '../src/transportation/transportation.controller.js';
 
 type RouteMeta = { method: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE'; path: string; key: string; permissions: string[]; public: boolean; self: boolean };
 const PUBLIC = new Set(['GET /api/v1/health', 'POST /api/v1/auth/login', 'POST /api/v1/admin/invitations/accept']);
 const SELF = new Set(['GET /api/v1/auth/me', 'POST /api/v1/auth/logout']);
 
 function collectRoutes(): RouteMeta[] {
-  const controllers = [AuthController, HealthController, CatalogController, WarehousesController, InventoryController, ManufacturingController, SupplyChainController, ReportsController, TransfersController, AdminController, InvitationAcceptController];
+  const controllers = [AuthController, HealthController, CatalogController, WarehousesController, InventoryController, ManufacturingController, SupplyChainController, ReportsController, TransfersController, AdminController, InvitationAcceptController, TransportationController];
   const routes: RouteMeta[] = [];
   for (const ctrl of controllers) {
     const ctor = ctrl as unknown as { prototype: Record<string, unknown> };
@@ -77,6 +78,7 @@ const ALL_PERMS = [
   'manufacturing.read','manufacturing.manage_bom','manufacturing.manage_production',
   'returns.read','returns.manage_customer_return','returns.manage_supplier_return',
   'quality.read','quality.inspect','quality.approve',
+  'transportation.read','transportation.manage_fleet','transportation.manage_shipment','transportation.confirm_delivery',
   'users.read','users.manage','roles.read','roles.manage',
 ];
 
@@ -255,6 +257,27 @@ describe('Slice A exhaustive runtime security matrix', () => {
       [orgB.id, b.qualityInspectionId],
     );
     b.qualityInspectionItemId = qiItems.rows[0]?.id as string;
+
+    // Transportation fixtures (Slice H) for tenant B
+    const veh = (await post('/api/v1/transportation/vehicles', tokenB, { code: `VEH-${Date.now().toString().slice(-6)}`, name: 'Truck B', plateNumber: `PL-${Date.now().toString().slice(-5)}`, status: 'ACTIVE' })).body;
+    b.vehicleId = veh.id as string;
+    const drv = (await post('/api/v1/transportation/drivers', tokenB, { code: `DRV-${Date.now().toString().slice(-6)}`, fullName: 'Driver B', status: 'ACTIVE' })).body;
+    b.driverId = drv.id as string;
+
+    const soH = (await post('/api/v1/sales-orders', tokenB, { customerId: b.customerId, soNumber: `SOH-${Date.now().toString().slice(-6)}`, lines: [{ productId: b.productId, orderedQuantity: '1', sourceWarehouseId: b.warehouseId, sourceStorageLocationId: b.locationId }] })).body;
+    b.salesOrderHId = soH.id as string;
+    const soHLines = (await owner.query(`SELECT id FROM "SalesOrderLine" WHERE "salesOrderId"=$1 AND "organizationId"=$2 ORDER BY "lineNo" LIMIT 1`, [b.salesOrderHId, orgB.id])).rows;
+    b.soLineHId = (soHLines[0] as { id: string } | undefined)?.id as string;
+    await post('/api/v1/sales-orders/submit', tokenB, { salesOrderId: b.salesOrderHId });
+    await post('/api/v1/sales-orders/approve', tokenBApprover, { salesOrderId: b.salesOrderHId });
+    const ssH = (await post('/api/v1/sales-shipments', tokenB, { salesOrderId: b.salesOrderHId, shipmentNumber: `SSH-${Date.now().toString().slice(-6)}` })).body;
+    b.postedSalesShipmentId = ssH.id as string;
+    await post('/api/v1/sales-shipments/lines', tokenB, { shipmentId: b.postedSalesShipmentId, salesOrderLineId: b.soLineHId, lineNo: 1, shippedQuantity: '1', sourceState: 'ON_HAND' });
+    await post('/api/v1/sales-shipments/submit', tokenB, { shipmentId: b.postedSalesShipmentId });
+    await post('/api/v1/sales-shipments/post', tokenB, { shipmentId: b.postedSalesShipmentId });
+
+    const ds = (await post('/api/v1/transportation/shipments', tokenB, { salesShipmentId: b.postedSalesShipmentId, vehicleId: b.vehicleId, driverId: b.driverId, note: 'matrix' })).body;
+    b.deliveryShipmentId = ds.id as string;
   });
 
   type Case = {
@@ -445,6 +468,24 @@ describe('Slice A exhaustive runtime security matrix', () => {
     c.push(post('POST /api/v1/admin/roles/:id/permissions/revoke', (ids) => `/api/v1/admin/roles/${ids.roleId}/permissions/revoke`, () => ({ permissionCode: 'products.read' }), 'path-resource'));
     c.push(get('GET /api/v1/admin/audit-logs', () => '/api/v1/admin/audit-logs', 'list'));
     c.push({ key: 'POST /api/v1/admin/invitations/accept', crossTenant: 'public', make: (_ids) => ({ method: 'POST', path: '/api/v1/admin/invitations/accept', body: { organizationSlug: 'nope', token: 'nope', password: 'TestPassword123!' }, idempotent: true }) });
+
+    // Slice H: Transportation and Delivery
+    c.push(get('GET /api/v1/transportation/vehicles', () => '/api/v1/transportation/vehicles', 'list'));
+    c.push(post('POST /api/v1/transportation/vehicles', '/api/v1/transportation/vehicles', () => ({ code: `V${Date.now().toString().slice(-7)}`, name: 'Vehicle', status: 'ACTIVE' }), 'no-resource'));
+    c.push(get('GET /api/v1/transportation/vehicles/:id', (ids) => `/api/v1/transportation/vehicles/${ids.vehicleId}`, 'path-resource'));
+    c.push(post('POST /api/v1/transportation/vehicles/:id/update', (ids) => `/api/v1/transportation/vehicles/${ids.vehicleId}/update`, () => ({ code: `VU${Date.now().toString().slice(-6)}`, name: 'Vehicle Updated', status: 'ACTIVE' }), 'path-resource'));
+    c.push(get('GET /api/v1/transportation/drivers', () => '/api/v1/transportation/drivers', 'list'));
+    c.push(post('POST /api/v1/transportation/drivers', '/api/v1/transportation/drivers', () => ({ code: `D${Date.now().toString().slice(-7)}`, fullName: 'Driver', status: 'ACTIVE' }), 'no-resource'));
+    c.push(get('GET /api/v1/transportation/drivers/:id', (ids) => `/api/v1/transportation/drivers/${ids.driverId}`, 'path-resource'));
+    c.push(post('POST /api/v1/transportation/drivers/:id/update', (ids) => `/api/v1/transportation/drivers/${ids.driverId}/update`, () => ({ code: `DU${Date.now().toString().slice(-6)}`, fullName: 'Driver Updated', status: 'ACTIVE' }), 'path-resource'));
+    c.push(get('GET /api/v1/transportation/shipments', () => '/api/v1/transportation/shipments', 'list'));
+    c.push(post('POST /api/v1/transportation/shipments', '/api/v1/transportation/shipments', (ids) => ({ salesShipmentId: ids.postedSalesShipmentId, vehicleId: ids.vehicleId, driverId: ids.driverId }), 'body-resource'));
+    c.push(get('GET /api/v1/transportation/shipments/:id', (ids) => `/api/v1/transportation/shipments/${ids.deliveryShipmentId}`, 'path-resource'));
+    c.push(post('POST /api/v1/transportation/shipments/:id/dispatch', (ids) => `/api/v1/transportation/shipments/${ids.deliveryShipmentId}/dispatch`, () => ({}), 'path-resource'));
+    c.push(post('POST /api/v1/transportation/shipments/:id/report-exception', (ids) => `/api/v1/transportation/shipments/${ids.deliveryShipmentId}/report-exception`, () => ({ reason: 'Delay' }), 'path-resource'));
+    c.push(post('POST /api/v1/transportation/shipments/:id/resolve-exception', (ids) => `/api/v1/transportation/shipments/${ids.deliveryShipmentId}/resolve-exception`, () => ({ resolutionNote: 'Resolved' }), 'path-resource'));
+    c.push(post('POST /api/v1/transportation/shipments/:id/confirm-delivery', (ids) => `/api/v1/transportation/shipments/${ids.deliveryShipmentId}/confirm-delivery`, () => ({ recipientName: 'Receiver', deliveredAt: new Date().toISOString(), proofReference: 'POD-MX' }), 'path-resource'));
+    c.push(post('POST /api/v1/transportation/shipments/:id/cancel', (ids) => `/api/v1/transportation/shipments/${ids.deliveryShipmentId}/cancel`, () => ({ reason: 'Cancel' }), 'path-resource'));
     return c;
   }
   const allCases = cases();

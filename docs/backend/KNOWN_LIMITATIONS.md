@@ -93,3 +93,10 @@ This document records limitations that are intentionally not represented as comp
 8. RLS adoption decision (DEF-07).
 9. CI/CD and observability/backup scope.
 10. Catalog/warehouse list envelope versioning decision (compat preserved today).
+
+## Slice H (transportation / delivery) known limitations
+- Minimum baseline only: no route optimization, GPS tracking, carrier integrations, POD signature capture, partial delivery quantities, multi-leg handoff, or automated customer notification.
+- DeliveryShipment is 1:1 with an existing POSTED SalesShipment; no standalone delivery documents or multi-shipment splits.
+- Cancellation allowed only from DRAFT (before dispatch). No post-dispatch cancellation/return-to-stock policy implemented.
+- Delivery proof is recipient name + deliveredAt (+ optional note/reference); no signature/image/document capture workflow.
+- Exception handling is OPEN/RESOLVED with manual resolve; no SLA/escalation/dispatch reassignment workflow.

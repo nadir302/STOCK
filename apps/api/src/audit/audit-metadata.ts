@@ -66,6 +66,16 @@ export const AUDIT_METADATA_ALLOWED_KEYS = [
   'qualityInspectionId',
   'inspectionItemId',
   'recordedByUserId',
+  'vehicleId',
+  'driverId',
+  'shipmentId',
+  'shipmentEventId',
+  'deliveryProofId',
+  'deliveryExceptionId',
+  'recipientName',
+  'deliveredAt',
+  'eventType',
+  'proofReference',
 ] as const;
 
 export type AuditMetadataKey = (typeof AUDIT_METADATA_ALLOWED_KEYS)[number];

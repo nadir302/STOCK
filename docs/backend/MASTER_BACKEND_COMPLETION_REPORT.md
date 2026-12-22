@@ -40,3 +40,11 @@
 - Costing is weighted-average only; missing-cost fallback is explicit assumption (not product-confirmed).
 - No CI/CD, Docker, observability, backup/restore drill, load/perf tests, frontend.
 - Not production-ready.
+
+## Slice H update (2026-12-22)
+- Transportation/delivery minimum baseline implemented on `backend-finish` (additive): Vehicle/Driver fleet records; DeliveryShipment linked to existing POSTED same-tenant SalesShipment; dispatch/exception/resolve/confirm-delivery/cancel lifecycle; DeliveryProof (recipient+deliveredAt); append-only ShipmentEvent; tenant/permission/idempotency/audit enforcement in DB functions.
+- New migration: `20261221260000_h_transportation_delivery` (22 migrations total).
+- Permissions: +4 (`transportation.read/manage_fleet/manage_shipment/confirm_delivery`, catalog 47). Idempotency ops: +10 (total 114). Audit keys: +10 (total 71).
+- API/OpenAPI: +16 routes (163 total), OpenAPI 163 ops / 88 schemas.
+- Gate evidence: DB `stockflow_test` verified before every DB-touching command; prepare-test-db PASS; prisma generate PASS; tsc PASS; focused H 4/4 PASS; contract 3/3 PASS; route-audit 2/2 PASS; matrix 163 routes/479 tests PASS (`INTERNAL_ERROR count: 0`); unit 4/24 PASS. Full integration suite result recorded in TESTING_AND_VALIDATION_REPORT.
+- Assumptions/limits: DRAFT-only cancel, no GPS/carrier/route optimization/signature/partial delivery/multi-leg; see `assumptions.md` and `KNOWN_LIMITATIONS.md`.

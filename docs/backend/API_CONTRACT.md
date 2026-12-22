@@ -61,7 +61,7 @@ Regenerate with `cd apps/api && node scripts/generate-openapi.mjs`; drift test `
 - Same key + different actor => `409 IDEMPOTENCY_ACTOR_MISMATCH`.
 - Failed validation/business transaction rolls back claim (key not burned). See `docs/backend/IDEMPOTENCY_AUDIT.md`.
 
-## Endpoint inventory (147 routes)
+## Endpoint inventory (163 routes)
 
 | Group | Count | Routes (summary) |
 |---|---:|---|
@@ -77,5 +77,6 @@ Regenerate with `cd apps/api && node scripts/generate-openapi.mjs`; drift test `
 | Quality inspection | 4 | `GET /quality-inspections` (`quality.read`), `POST /quality-inspections` (`quality.inspect`), `POST /quality-inspections/items` (`quality.inspect`), `POST /quality-inspections/approve` (`quality.approve`) - all mutating routes idempotent |
 | Reports (read-only) | 9 | inventory-valuation, movement-history, low-stock, stock-by-warehouse-lot, expiring-lots, production-consumption-variance, transfer-discrepancies, returns-summary, supplier-performance (`reports.read`) |
 | Transfers | 8 | transfer-orders list/create/get/lines/approve/cancel/dispatch/receive |
+| Transportation / delivery | 16 | `GET/POST /transportation/vehicles`, `GET /transportation/vehicles/:id`, `POST /transportation/vehicles/:id/update`, `GET/POST /transportation/drivers`, `GET /transportation/drivers/:id`, `POST /transportation/drivers/:id/update`, `GET/POST /transportation/shipments`, `GET /transportation/shipments/:id`, `POST /transportation/shipments/:id/dispatch`, `POST .../report-exception`, `POST .../resolve-exception`, `POST .../confirm-delivery`, `POST .../cancel` (`transportation.read/manage_fleet/manage_shipment/confirm_delivery`; mutating routes idempotent) |
 
-Total: **147** operations. For exact method/path/request/response schemas, use `docs/api/openapi.json` (authoritative).
+Total: **163** operations. For exact method/path/request/response schemas, use `docs/api/openapi.json` (authoritative).

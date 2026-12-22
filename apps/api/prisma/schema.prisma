@@ -216,6 +216,12 @@ model Organization {
   salesOrderLines            SalesOrderLine[]            @relation("SalesOrderLineOrg")
   salesOrderLineReservations SalesOrderLineReservation[] @relation("SalesOrderLineReservationOrg")
   salesShipments             SalesShipment[]             @relation("SalesShipmentOrg")
+  vehicles                    Vehicle[]                   @relation("VehicleOrg")
+  drivers                     Driver[]                    @relation("DriverOrg")
+  deliveryShipments           DeliveryShipment[]          @relation("DeliveryShipmentOrg")
+  deliveryProofs              DeliveryProof[]             @relation("DeliveryProofOrg")
+  deliveryExceptions          DeliveryException[]         @relation("DeliveryExceptionOrg")
+  shipmentEvents              ShipmentEvent[]             @relation("ShipmentEventOrg")
   salesShipmentLines         SalesShipmentLine[]         @relation("SalesShipmentLineOrg")
   salesShipmentLineSerials   SalesShipmentLineSerial[]   @relation("SalesShipmentLineSerialOrg")
   customerReturns            CustomerReturn[]            @relation("CustomerReturnOrg")
@@ -321,6 +327,14 @@ model AppUser {
   salesShipmentsCreated         SalesShipment[]         @relation("SalesShipmentCreatedBy")
   salesShipmentsPosted          SalesShipment[]         @relation("SalesShipmentPostedBy")
   salesShipmentsReversed        SalesShipment[]         @relation("SalesShipmentReversedBy")
+  deliveryShipmentsCreated      DeliveryShipment[]      @relation("DeliveryShipmentCreatedBy")
+  deliveryShipmentsDispatched   DeliveryShipment[]      @relation("DeliveryShipmentDispatchedBy")
+  deliveryShipmentsDelivered    DeliveryShipment[]      @relation("DeliveryShipmentDeliveredBy")
+  deliveryShipmentsCancelled    DeliveryShipment[]      @relation("DeliveryShipmentCancelledBy")
+  deliveryProofsCreated         DeliveryProof[]         @relation("DeliveryProofCreatedBy")
+  deliveryExceptionsReported    DeliveryException[]     @relation("DeliveryExceptionReportedBy")
+  deliveryExceptionsResolved    DeliveryException[]     @relation("DeliveryExceptionResolvedBy")
+  shipmentEventsActed           ShipmentEvent[]         @relation("ShipmentEventActor")
   customerReturnsCreated        CustomerReturn[]        @relation("CustomerReturnCreatedBy")
   customerReturnsPosted         CustomerReturn[]        @relation("CustomerReturnPostedBy")
   customerReturnsReversed       CustomerReturn[]        @relation("CustomerReturnReversedBy")
@@ -1264,6 +1278,7 @@ model SalesShipment {
   postedByUser     AppUser?            @relation("SalesShipmentPostedBy", fields: [organizationId, postedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
   reversedByUser   AppUser?            @relation("SalesShipmentReversedBy", fields: [organizationId, reversedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
   lines            SalesShipmentLine[]
+  deliveryShipment DeliveryShipment?
 
   @@unique([organizationId, id])
   @@unique([organizationId, shipmentNumber])
@@ -1714,4 +1729,165 @@ model ProductionOrderOutputSerial {
   @@unique([organizationId, id])
   @@unique([organizationId, productionOrderId, productSerialId])
   @@index([organizationId, productSerialId])
+}
+
+enum FleetStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum DeliveryShipmentStatus {
+  DRAFT
+  IN_TRANSIT
+  DELIVERED
+  EXCEPTION
+  CANCELLED
+}
+
+enum DeliveryExceptionStatus {
+  OPEN
+  RESOLVED
+}
+
+enum ShipmentEventType {
+  SHIPMENT_CREATED
+  SHIPMENT_DISPATCHED
+  EXCEPTION_REPORTED
+  EXCEPTION_RESOLVED
+  DELIVERY_CONFIRMED
+  SHIPMENT_CANCELLED
+}
+
+model Vehicle {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String        @db.Uuid
+  code           String        @db.Text
+  name           String        @db.Text
+  plateNumber    String?       @db.Text
+  status         FleetStatus   @default(ACTIVE)
+  note           String?       @db.Text
+  createdAt      DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime      @default(now()) @updatedAt @db.Timestamptz(6)
+  organization   Organization  @relation("VehicleOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  deliveryShipments DeliveryShipment[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+  @@index([organizationId, status])
+}
+
+model Driver {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String       @db.Uuid
+  code           String       @db.Text
+  fullName       String       @db.Text
+  phone          String?      @db.Text
+  email          String?      @db.Text
+  status         FleetStatus  @default(ACTIVE)
+  note           String?      @db.Text
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz(6)
+  organization   Organization @relation("DriverOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  deliveryShipments DeliveryShipment[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+  @@index([organizationId, status])
+}
+
+model DeliveryShipment {
+  id               String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String                 @db.Uuid
+  salesShipmentId  String                 @db.Uuid
+  vehicleId        String?                @db.Uuid
+  driverId         String?                @db.Uuid
+  status           DeliveryShipmentStatus @default(DRAFT)
+  createdByUserId  String                 @db.Uuid
+  dispatchedByUserId String?              @db.Uuid
+  dispatchedAt     DateTime?              @db.Timestamptz(6)
+  deliveredByUserId String?               @db.Uuid
+  deliveredAt      DateTime?              @db.Timestamptz(6)
+  cancelledByUserId String?              @db.Uuid
+  cancelledAt      DateTime?              @db.Timestamptz(6)
+  cancelReason     String?                @db.Text
+  note             String?                @db.Text
+  createdAt        DateTime               @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime               @default(now()) @updatedAt @db.Timestamptz(6)
+  organization     Organization           @relation("DeliveryShipmentOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  salesShipment    SalesShipment          @relation(fields: [organizationId, salesShipmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  vehicle          Vehicle?               @relation(fields: [organizationId, vehicleId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  driver           Driver?                @relation(fields: [organizationId, driverId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  createdByUser    AppUser                @relation("DeliveryShipmentCreatedBy", fields: [organizationId, createdByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  dispatchedByUser AppUser?               @relation("DeliveryShipmentDispatchedBy", fields: [organizationId, dispatchedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  deliveredByUser  AppUser?               @relation("DeliveryShipmentDeliveredBy", fields: [organizationId, deliveredByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  cancelledByUser  AppUser?               @relation("DeliveryShipmentCancelledBy", fields: [organizationId, cancelledByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  proof            DeliveryProof?
+  exceptions       DeliveryException[]
+  events           ShipmentEvent[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, salesShipmentId])
+  @@index([organizationId, status])
+  @@index([organizationId, vehicleId])
+  @@index([organizationId, driverId])
+}
+
+model DeliveryProof {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String           @db.Uuid
+  shipmentId     String           @db.Uuid
+  recipientName  String           @db.Text
+  deliveredAt    DateTime         @db.Timestamptz(6)
+  proofReference String?          @db.Text
+  note           String?          @db.Text
+  createdByUserId String          @db.Uuid
+  createdAt      DateTime         @default(now()) @db.Timestamptz(6)
+  organization   Organization     @relation("DeliveryProofOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  shipment       DeliveryShipment @relation(fields: [organizationId, shipmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  createdByUser  AppUser          @relation("DeliveryProofCreatedBy", fields: [organizationId, createdByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, shipmentId])
+  @@index([organizationId, deliveredAt])
+}
+
+model DeliveryException {
+  id             String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String                  @db.Uuid
+  shipmentId     String                  @db.Uuid
+  status         DeliveryExceptionStatus @default(OPEN)
+  reason         String                  @db.Text
+  reportedByUserId String                @db.Uuid
+  reportedAt     DateTime                @default(now()) @db.Timestamptz(6)
+  resolvedByUserId String?               @db.Uuid
+  resolvedAt     DateTime?               @db.Timestamptz(6)
+  resolutionNote String?                 @db.Text
+  createdAt      DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime                @default(now()) @updatedAt @db.Timestamptz(6)
+  organization   Organization            @relation("DeliveryExceptionOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  shipment       DeliveryShipment        @relation(fields: [organizationId, shipmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  reportedByUser AppUser                 @relation("DeliveryExceptionReportedBy", fields: [organizationId, reportedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  resolvedByUser AppUser?                @relation("DeliveryExceptionResolvedBy", fields: [organizationId, resolvedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, shipmentId])
+  @@index([organizationId, status])
+}
+
+model ShipmentEvent {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String           @db.Uuid
+  shipmentId     String           @db.Uuid
+  eventType      ShipmentEventType
+  actorUserId    String           @db.Uuid
+  occurredAt     DateTime         @default(now()) @db.Timestamptz(6)
+  note           String?          @db.Text
+  metadata       Json?            @db.JsonB
+  createdAt      DateTime         @default(now()) @db.Timestamptz(6)
+  organization   Organization     @relation("ShipmentEventOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  shipment       DeliveryShipment @relation(fields: [organizationId, shipmentId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  actorUser      AppUser          @relation("ShipmentEventActor", fields: [organizationId, actorUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, shipmentId, occurredAt])
 }

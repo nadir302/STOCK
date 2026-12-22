@@ -58,6 +58,31 @@ const CONSTRAINT_MAP: Record<string, { code: any; message?: string }> = {
   quality_inspection_disposition_invalid: { code: 'BAD_REQUEST' },
   quality_inspection_insufficient_stock: { code: 'CONFLICT' },
   quality_inspection_stock_not_found: { code: 'RESOURCE_NOT_FOUND' },
+  vehicle_not_found: { code: 'RESOURCE_NOT_FOUND' },
+  vehicle_invalid: { code: 'BAD_REQUEST' },
+  vehicle_inactive: { code: 'INVALID_STATE_TRANSITION' },
+  driver_not_found: { code: 'RESOURCE_NOT_FOUND' },
+  driver_invalid: { code: 'BAD_REQUEST' },
+  driver_inactive: { code: 'INVALID_STATE_TRANSITION' },
+  delivery_shipment_not_found: { code: 'RESOURCE_NOT_FOUND' },
+  delivery_shipment_sales_shipment_not_found: { code: 'RESOURCE_NOT_FOUND' },
+  delivery_shipment_sales_shipment_not_posted: { code: 'INVALID_STATE_TRANSITION' },
+  delivery_shipment_exists: { code: 'CONFLICT' },
+  delivery_shipment_status_invalid: { code: 'INVALID_STATE_TRANSITION' },
+  delivery_shipment_dispatch_invalid: { code: 'INVALID_STATE_TRANSITION' },
+  delivery_shipment_delivery_invalid: { code: 'CONFLICT' },
+  delivery_shipment_cancel_invalid: { code: 'CONFLICT' },
+  delivery_shipment_immutable: { code: 'CONFLICT' },
+  delivery_exception_status_invalid: { code: 'INVALID_STATE_TRANSITION' },
+  delivery_exception_immutable: { code: 'CONFLICT' },
+  delivery_exception_reason_required: { code: 'BAD_REQUEST' },
+  delivery_exception_already_open: { code: 'CONFLICT' },
+  delivery_exception_not_found: { code: 'RESOURCE_NOT_FOUND' },
+  delivery_exception_open: { code: 'INVALID_STATE_TRANSITION' },
+  delivery_proof_invalid: { code: 'BAD_REQUEST' },
+  delivery_proof_exists: { code: 'CONFLICT' },
+  delivery_proof_immutable: { code: 'CONFLICT' },
+  shipment_event_immutable: { code: 'CONFLICT' },
 };
 
 // PostgreSQL's driver adapter can drop the CONSTRAINT field on 23514 errors.
@@ -99,6 +124,30 @@ const QUALITY_MESSAGE_RULES: Array<{
   },
   {
     test: /Stock balance row missing for quality inspection/i,
+    code: 'RESOURCE_NOT_FOUND',
+  },
+  {
+    test: /Delivery shipment is immutable|Terminal delivery shipment is immutable|Delivery shipment identity is immutable|Dispatch markers are immutable/i,
+    code: 'CONFLICT',
+  },
+  {
+    test: /Delivery shipment already exists for sales shipment|Delivery proof already exists|Delivery shipment already has an open exception/i,
+    code: 'CONFLICT',
+  },
+  {
+    test: /Delivered shipment requires delivery actor\/time|Cancelled shipment requires cancel actor\/time|Delivery exception is immutable|Delivery proof is immutable|Shipment event is append-only|Resolved delivery exception requires resolver and resolvedAt/i,
+    code: 'CONFLICT',
+  },
+  {
+    test: /New delivery shipment must be DRAFT|New delivery shipment state is invalid|Invalid delivery shipment transition|Only DRAFT delivery shipments can be dispatched|Only DRAFT delivery shipments can be cancelled|Dispatch requires assigned vehicle and driver|Dispatched shipment requires vehicle, driver, and dispatch actor\/time|Only IN_TRANSIT delivery shipments can report an exception|Only EXCEPTION delivery shipments can be resolved|Only IN_TRANSIT delivery shipments can be confirmed delivered|Only POSTED sales shipments can be scheduled for delivery|Open delivery exception must be resolved before delivery confirmation|Open delivery exception must be resolved before cancellation|Vehicle must be ACTIVE for dispatch|Driver must be ACTIVE for dispatch|New delivery exception must be OPEN|Invalid delivery exception transition/i,
+    code: 'INVALID_STATE_TRANSITION',
+  },
+  {
+    test: /Vehicle code and name are required|Invalid vehicle status|Driver code and full name are required|Invalid driver status|Exception reason is required|Recipient name is required|Delivered at is required/i,
+    code: 'BAD_REQUEST',
+  },
+  {
+    test: /Delivery shipment not found|Sales shipment not found|Vehicle not found|Driver not found|No open delivery exception found/i,
     code: 'RESOURCE_NOT_FOUND',
   },
 ];

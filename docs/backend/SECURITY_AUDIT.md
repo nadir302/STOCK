@@ -26,3 +26,10 @@
 - Login throttle is burst-only; distributed slow guessing remains possible.
 - Audit DB CHECK is top-level JSON key allow-list; nested sensitive payloads would require app-layer discipline (app enforces flat allow-list).
 - Platform admin boundary not implemented (blocked).
+
+## Slice H additions (transportation / delivery)
+- Permissions (4, catalog total 47): `transportation.read`, `transportation.manage_fleet`, `transportation.manage_shipment`, `transportation.confirm_delivery` (seeded; granted to ORG_ADMIN).
+- Routes protected by `AuthGuard + PermissionsGuard` with route-level strict ValidationPipe: 16 H routes under `/api/v1/transportation/*`.
+- Tenant isolation: all DB functions enforce org membership/permission and tenant-scoped lookups; cross-tenant/missing resources map to 404 `RESOURCE_NOT_FOUND`.
+- Protected tables (`Vehicle`, `Driver`, `DeliveryShipment`, `DeliveryProof`, `DeliveryException`, `ShipmentEvent`) have REVOKE ALL FROM PUBLIC and SELECT-only grants to `stockflow_runtime`; writes only via SECURITY DEFINER functions.
+- Runtime security matrix covers all 16 H routes (401/403/cross-tenant/list isolation/no-resource assertions) with `INTERNAL_ERROR count: 0`.

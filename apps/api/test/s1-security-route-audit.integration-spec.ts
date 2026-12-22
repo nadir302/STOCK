@@ -18,6 +18,7 @@ import { InventoryController } from '../src/inventory/inventory.controller.js';
 import { ManufacturingController } from '../src/operations/manufacturing.controller.js';
 import { SupplyChainController } from '../src/operations/supply-chain.controller.js';
 import { WarehousesController } from '../src/warehouses/warehouses.controller.js';
+import { TransportationController } from '../src/transportation/transportation.controller.js';
 import { createOwnerPool } from './helpers/db.js';
 import type { Pool } from 'pg';
 
@@ -27,6 +28,7 @@ describe('Phase 1D route security metadata audit', () => {
   const controllers = [
     AuthController, HealthController, CatalogController, WarehousesController,
     InventoryController, ManufacturingController, SupplyChainController,
+    TransportationController,
   ];
   const publicRoutes = new Set(['GET /api/v1/health', 'POST /api/v1/auth/login']);
   const selfRoutes = new Set(['GET /api/v1/auth/me', 'POST /api/v1/auth/logout']);

@@ -23,3 +23,8 @@
 ## Gaps / limits
 - No idempotency record retention/cleanup policy defined.
 - No distributed load test for idempotency races beyond integration/property coverage.
+
+## Slice H additions (transportation / delivery)
+- New idempotency operations (10, total 114): `vehicle.create`, `vehicle.update`, `driver.create`, `driver.update`, `delivery_shipment.create`, `delivery_shipment.dispatch`, `delivery_shipment.report_exception`, `delivery_shipment.resolve_exception`, `delivery_shipment.confirm_delivery`, `delivery_shipment.cancel`.
+- All mutating H routes require `Idempotency-Key`; DB claim/complete/replay/conflict semantics unchanged.
+- `IdempotencyRecord_operation_check` rebuilt additively from latest E baseline (104) plus H ops.

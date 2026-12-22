@@ -21,6 +21,7 @@ import { ReportsController } from '../src/reports/reports.controller.js';
 import { TransfersController } from '../src/transfers/transfers.controller.js';
 import { AdminController } from '../src/admin/admin.controller.js';
 import { InvitationAcceptController } from '../src/admin/invitation-accept.controller.js';
+import { TransportationController } from '../src/transportation/transportation.controller.js';
 
 describe('Phase 1B OpenAPI contract drift', () => {
   const specPath = path.resolve(process.cwd(), '..', '..', 'docs', 'api', 'openapi.json');
@@ -31,6 +32,7 @@ describe('Phase 1B OpenAPI contract drift', () => {
       AuthController, HealthController, CatalogController, WarehousesController,
       InventoryController, ManufacturingController, SupplyChainController,
       ReportsController, TransfersController, AdminController, InvitationAcceptController,
+      TransportationController,
     ];
     const routes: string[] = [];
     for (const ctrl of controllers) {
@@ -159,5 +161,31 @@ describe('Phase 1B OpenAPI contract drift', () => {
 
     const health = spec.paths['/api/v1/health'].get;
     expect(health.security).toEqual([]);
+
+    // Slice H: Transportation and Delivery
+    expect(s.CreateVehicleDto.required).toEqual(expect.arrayContaining(['code', 'name']));
+    expect(s.CreateDriverDto.required).toEqual(expect.arrayContaining(['code', 'fullName']));
+    expect(s.CreateDeliveryShipmentDto.required).toEqual(expect.arrayContaining(['salesShipmentId']));
+    expect(s.ConfirmDeliveryDto.required).toEqual(expect.arrayContaining(['recipientName', 'deliveredAt']));
+
+    const createVehicle = spec.paths['/api/v1/transportation/vehicles'].post;
+    expect(createVehicle['x-idempotency-required']).toBe(true);
+    expect(createVehicle['x-required-permissions']).toEqual(['transportation.manage_fleet']);
+    expect(createVehicle.requestBody.content['application/json'].schema.$ref).toBe('#/components/schemas/CreateVehicleDto');
+    expect(spec.paths['/api/v1/transportation/vehicles'].get['x-required-permissions']).toEqual(['transportation.read']);
+    expect(spec.paths['/api/v1/transportation/drivers'].post['x-required-permissions']).toEqual(['transportation.manage_fleet']);
+
+    const createDeliveryShipment = spec.paths['/api/v1/transportation/shipments'].post;
+    expect(createDeliveryShipment['x-idempotency-required']).toBe(true);
+    expect(createDeliveryShipment['x-required-permissions']).toEqual(['transportation.manage_shipment']);
+    expect(spec.paths['/api/v1/transportation/shipments/:id/dispatch'].post['x-required-permissions']).toEqual(['transportation.manage_shipment']);
+    expect(spec.paths['/api/v1/transportation/shipments/:id/report-exception'].post['x-required-permissions']).toEqual(['transportation.manage_shipment']);
+    expect(spec.paths['/api/v1/transportation/shipments/:id/resolve-exception'].post['x-required-permissions']).toEqual(['transportation.manage_shipment']);
+    expect(spec.paths['/api/v1/transportation/shipments/:id/cancel'].post['x-required-permissions']).toEqual(['transportation.manage_shipment']);
+    const confirmDelivery = spec.paths['/api/v1/transportation/shipments/:id/confirm-delivery'].post;
+    expect(confirmDelivery['x-idempotency-required']).toBe(true);
+    expect(confirmDelivery['x-required-permissions']).toEqual(['transportation.confirm_delivery']);
+    expect(confirmDelivery.requestBody.content['application/json'].schema.$ref).toBe('#/components/schemas/ConfirmDeliveryDto');
+    expect(spec.paths['/api/v1/transportation/shipments'].get.responses['200'].content['application/json'].schema.$ref).toBe('#/components/schemas/PaginatedEnvelope');
   });
 });
