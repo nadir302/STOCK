@@ -23,7 +23,7 @@ import { PurchaseOrderIdDto } from './dto/purchase-order-id.dto.js';
 import { AddPurchaseOrderLineDto } from './dto/add-purchase-order-line.dto.js';
 import { CreateGoodsReceiptDto, GoodsReceiptIdDto, RecordGoodsReceiptLineDto } from './dto/goods-receipt.dto.js';
 import { CreateCustomerDto } from './dto/customer.dto.js';
-import { CreateSalesOrderDto, SalesOrderIdDto } from './dto/sales-order.dto.js';
+import { AddSalesOrderLineDto, CreateSalesOrderDto, SalesOrderIdDto } from './dto/sales-order.dto.js';
 import { CreateSalesShipmentDto, RecordShipmentLineDto, SalesShipmentIdDto } from './dto/sales-shipment.dto.js';
 import { CreateCustomerReturnDto, CustomerReturnIdDto, RecordCustomerReturnLineDto } from './dto/customer-return.dto.js';
 import { CreateSupplierReturnDto, RecordSupplierReturnLineDto, SupplierReturnIdDto } from './dto/supplier-return.dto.js';
@@ -55,6 +55,7 @@ export class SupplyChainController {
   @Post('customers') @Permissions('sales.manage_customer') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) createCustomer(@CurrentUser() u: RequestUser | undefined, @Body() body: CreateCustomerDto, @IdempotencyKey() idemKey: string) { return this.svc.createCustomer(requireUser(u), body, idemKey); }
   @Get('sales-orders') @Permissions('sales.read') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) async listSalesOrders(@CurrentUser() u?: RequestUser, @Query() query?: ListSupplyChainQuery) { return this.svc.listSalesOrders(requireUser(u), query ?? {}); }
   @Post('sales-orders') @Permissions('sales.create_order') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) createSalesOrder(@CurrentUser() u: RequestUser | undefined, @Body() body: CreateSalesOrderDto, @IdempotencyKey() idemKey: string) { return this.svc.createSalesOrder(requireUser(u), body, idemKey); }
+  @Post('sales-orders/lines') @Permissions('sales.create_order') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) addSalesOrderLine(@CurrentUser() u: RequestUser | undefined, @Body() body: AddSalesOrderLineDto, @IdempotencyKey() idemKey: string) { return this.svc.addSalesOrderLine(requireUser(u), body, idemKey); }
   @Post('sales-orders/submit') @Permissions('sales.create_order') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) submitSalesOrder(@CurrentUser() u: RequestUser | undefined, @Body() body: SalesOrderIdDto, @IdempotencyKey() idemKey: string) { return this.svc.submitSalesOrder(requireUser(u), body, idemKey); }
   @Post('sales-orders/approve') @Permissions('sales.approve_order') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) approveSalesOrder(@CurrentUser() u: RequestUser | undefined, @Body() body: SalesOrderIdDto, @IdempotencyKey() idemKey: string) { return this.svc.approveSalesOrder(requireUser(u), body, idemKey); }
   @Post('sales-orders/reject') @Permissions('sales.approve_order') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) rejectSalesOrder(@CurrentUser() u: RequestUser | undefined, @Body() body: SalesOrderIdDto, @IdempotencyKey() idemKey: string) { return this.svc.rejectSalesOrder(requireUser(u), body, idemKey); }

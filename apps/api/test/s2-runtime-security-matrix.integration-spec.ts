@@ -404,6 +404,7 @@ describe('Slice A exhaustive runtime security matrix', () => {
     c.push(post('POST /api/v1/customers', '/api/v1/customers', () => ({ code: `CUS${Date.now().toString().slice(-7)}`, name: 'C' }), 'no-resource'));
     c.push(get('GET /api/v1/sales-orders', () => '/api/v1/sales-orders'));
     c.push(post('POST /api/v1/sales-orders', '/api/v1/sales-orders', (ids) => ({ customerId: ids.customerId, soNumber: `SO${Date.now().toString().slice(-7)}`, lines: [{ productId: ids.productId, orderedQuantity: '1', sourceWarehouseId: ids.warehouseId, sourceStorageLocationId: ids.locationId }] })));
+    c.push(post('POST /api/v1/sales-orders/lines', '/api/v1/sales-orders/lines', (ids) => ({ salesOrderId: ids.soId, lineNo: 99, productId: ids.productId, orderedQuantity: '1', overShipmentTolerance: '0', sourceWarehouseId: ids.warehouseId, sourceStorageLocationId: ids.locationId })));
     c.push(post('POST /api/v1/sales-orders/submit', '/api/v1/sales-orders/submit', (ids) => ({ salesOrderId: ids.soId })));
     c.push(post('POST /api/v1/sales-orders/approve', '/api/v1/sales-orders/approve', (ids) => ({ salesOrderId: ids.soId })));
     c.push(post('POST /api/v1/sales-orders/reject', '/api/v1/sales-orders/reject', (ids) => ({ salesOrderId: ids.soId })));

@@ -145,3 +145,54 @@
 
 ### Decisions applied / preserved
 - D1-A+D2-A, E1-A+E2-A+E3-A, H1-A+H2-A verified as matching existing implementation (no code changes). G1-A deferred/blocked (no platform auth). I1-A implemented; I2-A deferred.
+
+## 2026-12-22 baseline (backend-finish, pre-Item 1) 
+
+### DB identity (verified before every DB-touching command)
+- `TEST_MIGRATION_DATABASE_URL dbname=stockflow_test`
+- `TEST_DATABASE_URL dbname=stockflow_test`
+- Verified before: prepare-test-db, unit/integration runs, Playwright E2E (seed script also enforces stockflow_test).
+
+### Commands / results (real)
+- `npx prisma generate` (apps/api): EXIT 0 (Prisma Client 7.10.1 generated).
+- `npx tsc --noEmit -p tsconfig.json` (apps/api): EXIT 0.
+- `node scripts/prepare-test-db.mjs` (apps/api, DB verified): EXIT 0 (23 migrations applied to test database).
+- `pnpm test` (apps/api unit): EXIT 0 — 4 suites passed, 24 tests passed (6.286 s).
+- `pnpm test:integration -- --testTimeout=60000` (apps/api, DB verified): EXIT 0 — 55 suites passed / 55 total, 875 tests passed / 875 total, 0 failed (483.479 s).
+- `npx tsc --noEmit -p tsconfig.app.json` (apps/web): EXIT 0.
+- `npx eslint src` (apps/web): EXIT 0.
+- `npx vitest run` (apps/web): EXIT 0 — 5 files passed, 10 tests passed (8.69 s).
+- `npx vite build` (apps/web): EXIT 0 (built in 13.23 s).
+- `npx playwright test --reporter=line --timeout=120000` (apps/web, E2E_BACKEND=1, E2E_BASE_URL=http://localhost:5174, API started against stockflow_test only, DB name verified): EXIT 0 — 24 passed (1.7m).
+
+### Baseline status
+- Baseline green. No HARD STOP.
+
+## 2026-12-23 Item 1a - add sales order line (backend-finish)
+
+### DB identity (verified before every DB-touching command)
+- `TEST_MIGRATION_DATABASE_URL dbname=stockflow_test`
+- `TEST_DATABASE_URL dbname=stockflow_test`
+
+### Implementation
+- Additive migration: `apps/api/prisma/migrations/20261222130000_j_add_sales_order_line/migration.sql` (after 20261222110000).
+- Preflight abort on legacy unsupported IdempotencyRecord operations; idempotency allow-list extended with `add_sales_order_line` in same migration.
+- DB function `public."add_sales_order_line"`: DRAFT-only, tenant-scoped, in-DB permission `sales.create_order`, idempotency claim/complete, product/source-location validation, audit `sales.order.line_added`, SECURITY DEFINER `search_path=pg_catalog,public`, REVOKE ALL FROM PUBLIC, GRANT EXECUTE to `stockflow_runtime` only. Rule derived from existing PO-line behavior.
+- API: DTO `AddSalesOrderLineDto`; service `addSalesOrderLine`; controller `POST /api/v1/sales-orders/lines` (permission `sales.create_order`, Idempotency-Key, ValidationPipe). OpenAPI regenerated (164 ops, 89 DTO schemas).
+
+### Commands / results (real)
+- `npx prisma generate` (apps/api): EXIT 0.
+- `npx tsc --noEmit -p tsconfig.json` (apps/api): EXIT 0.
+- `node scripts/prepare-test-db.mjs` (apps/api, DB verified): EXIT 0 (24 migrations applied).
+- Focused: `node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config ./jest.integration.config.cjs --runInBand --runTestsByPath test/j-sales-order-line.integration-spec.ts --testTimeout=60000` (DB verified): EXIT 0 — 1 suite, 5 tests PASS.
+- `pnpm build` (apps/api): EXIT 0.
+- `node scripts/generate-openapi.mjs`: EXIT 0 — 164 operations, 89 DTO schemas.
+- `openapi-contract.integration-spec.ts` (DB verified): EXIT 0 — 1 suite, 3 tests.
+- `s1-security-route-audit.integration-spec.ts` (DB verified): EXIT 0 — 1 suite, 2 tests.
+- `s2-runtime-security-matrix.integration-spec.ts` (DB verified): EXIT 0 — 1 suite, 482 tests. `INTERNAL_ERROR count: 0` (route/case parity maintained).
+- Full integration: `pnpm test:integration -- --testTimeout=60000` (DB verified): EXIT 0 — 56 suites passed / 56 total, 883 tests passed / 883 total (618.989 s). Higher than baseline (55/875).
+- Web (no web code change): tsc EXIT 0, eslint EXIT 0, vitest EXIT 0 (5 files/10 tests), build EXIT 0.
+- Playwright (E2E_BACKEND=1, stockflow_test, DB verified): EXIT 0 — 24 passed (2.0m).
+
+### Notes
+- Item 1b (read endpoints for inventory counts/adjustments/discrepancies + frontend URL-persisted-status removal) NOT DONE in this item.

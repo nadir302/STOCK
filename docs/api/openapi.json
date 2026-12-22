@@ -162,6 +162,68 @@
         ],
         "additionalProperties": false
       },
+      "AddSalesOrderLineDto": {
+        "type": "object",
+        "properties": {
+          "salesOrderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lineNo": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderedQuantity": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "overShipmentTolerance": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "unitPrice": {
+            "type": "string",
+            "maxLength": 32,
+            "nullable": true
+          },
+          "currencyCode": {
+            "type": "string",
+            "maxLength": 10,
+            "nullable": true
+          },
+          "requestedDate": {
+            "type": "string",
+            "maxLength": 64,
+            "nullable": true
+          },
+          "sourceWarehouseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceStorageLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000,
+            "nullable": true
+          }
+        },
+        "required": [
+          "salesOrderId",
+          "productId",
+          "orderedQuantity",
+          "sourceWarehouseId",
+          "sourceStorageLocationId"
+        ],
+        "additionalProperties": false
+      },
       "AddTransferOrderLineDto": {
         "type": "object",
         "properties": {
@@ -13330,6 +13392,108 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SalesOrderIdDto"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/sales-orders/lines": {
+      "post": {
+        "operationId": "post_supply_chain_sales_orders_lines",
+        "tags": [
+          "supply-chain"
+        ],
+        "x-required-permissions": [
+          "sales.create_order"
+        ],
+        "x-idempotency-required": true,
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9:_\\-.]+$"
+            },
+            "description": "Required idempotency key for domain command endpoints."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddSalesOrderLineDto"
               }
             }
           }

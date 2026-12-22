@@ -68,3 +68,38 @@ export class SalesOrderIdDto {
   @IsUUID()
   salesOrderId!: string;
 }
+
+export class AddSalesOrderLineDto {
+  @IsUUID()
+  salesOrderId!: string;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100000)
+  lineNo?: number;
+
+  @IsUUID()
+  productId!: string;
+
+  @IsString() @Matches(POSITIVE_DECIMAL) @MaxLength(32)
+  orderedQuantity!: string;
+
+  @IsOptional() @IsString() @Matches(NON_NEGATIVE_DECIMAL) @MaxLength(32)
+  overShipmentTolerance?: string;
+
+  @IsOptional() @IsString() @Matches(NON_NEGATIVE_DECIMAL) @MaxLength(32)
+  unitPrice?: string | null;
+
+  @IsOptional() @IsString() @MaxLength(10)
+  currencyCode?: string | null;
+
+  @IsOptional() @IsString() @MaxLength(64)
+  requestedDate?: string | null;
+
+  @IsUUID()
+  sourceWarehouseId!: string;
+
+  @IsUUID()
+  sourceStorageLocationId!: string;
+
+  @IsOptional() @IsString() @MaxLength(2000)
+  note?: string | null;
+}

@@ -590,6 +590,11 @@ export async function createSalesOrder(db: DbClient, input: {orgId:string;actorI
     [input.orgId,input.actorId,input.operation ?? 'create_sales_order',input.key,input.hash,input.customerId,input.soNumber,JSON.stringify(lines),input.note ?? null]);
   if(!r.rows[0]?.id) throw new Error('create_sales_order returned no id'); return r.rows[0].id;
 }
+export async function addSalesOrderLine(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;salesOrderId:string;lineNo:number;productId:string;orderedQuantity:string|number;overShipmentTolerance?:string|number;sourceWarehouseId:string;sourceStorageLocationId:string;unitPrice?:string|null;currencyCode?:string|null;requestedDate?:string|null;note?:string|null;operation?:string;}) {
+  const r = await db.query<{id:string}>(`SELECT public."add_sales_order_line"($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) AS id`,
+    [input.orgId,input.actorId,input.operation ?? 'add_sales_order_line',input.key,input.hash,input.salesOrderId,input.lineNo,input.productId,String(input.orderedQuantity),String(input.overShipmentTolerance ?? '0'),input.sourceWarehouseId,input.sourceStorageLocationId,input.unitPrice ?? null,input.currencyCode ?? null,input.requestedDate ?? null,input.note ?? null]);
+  if(!r.rows[0]?.id) throw new Error('add_sales_order_line returned no id'); return r.rows[0].id;
+}
 export async function submitSalesOrder(db: DbClient, input: {orgId:string;actorId:string;key:string;hash:string;soId:string;operation?:string;}) {
   const r = await db.query<{id:string}>(`SELECT public."submit_sales_order"($1,$2,$3,$4,$5,$6) AS id`,[input.orgId,input.actorId,input.operation ?? 'submit_sales_order',input.key,input.hash,input.soId]);
   if(!r.rows[0]?.id) throw new Error('submit_sales_order returned no id'); return r.rows[0].id;

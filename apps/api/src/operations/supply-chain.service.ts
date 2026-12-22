@@ -159,6 +159,27 @@ export class SupplyChainService {
       return { id: r[0]?.id, idempotencyKey };
     } catch (e) { mapDbError(e); }
   }
+  async addSalesOrderLine(user: RequestUser, body: any, idempotencyKey: string) {
+    const payload = {
+      salesOrderId: requiredUuid(body?.salesOrderId, 'salesOrderId'),
+      lineNo: optionalInt(body?.lineNo, 'lineNo', 0, 1, 100000),
+      productId: requiredUuid(body?.productId, 'productId'),
+      orderedQuantity: requiredDecimalString(body?.orderedQuantity, 'orderedQuantity'),
+      overShipmentTolerance: requiredDecimalString(body?.overShipmentTolerance ?? '0', 'overShipmentTolerance'),
+      sourceWarehouseId: requiredUuid(body?.sourceWarehouseId, 'sourceWarehouseId'),
+      sourceStorageLocationId: requiredUuid(body?.sourceStorageLocationId, 'sourceStorageLocationId'),
+      unitPrice: optionalString(body?.unitPrice, 'unitPrice', 50) ?? null,
+      currencyCode: optionalString(body?.currencyCode, 'currencyCode', 10) ?? null,
+      requestedDate: optionalString(body?.requestedDate, 'requestedDate', 64) ?? null,
+      note: optionalString(body?.note, 'note', 2000) ?? null,
+    };
+    const ph = hashPayload(payload);
+    try {
+      const r = await this.prisma.$queryRaw<Array<{ id: string }>>`
+        SELECT public."add_sales_order_line"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'add_sales_order_line'}::text, ${idempotencyKey}::text, ${ph}::text, ${payload.salesOrderId}::uuid, ${payload.lineNo}::int, ${payload.productId}::uuid, ${payload.orderedQuantity}::numeric, ${payload.overShipmentTolerance}::numeric, ${payload.sourceWarehouseId}::uuid, ${payload.sourceStorageLocationId}::uuid, ${payload.unitPrice}::numeric, ${payload.currencyCode}::text, ${payload.requestedDate}::date, ${payload.note}::text) AS id`;
+      return { id: r[0]?.id, idempotencyKey };
+    } catch (e) { mapDbError(e); }
+  }
   async createSalesShipment(user: RequestUser, body: any, idempotencyKey: string) {
     const payload = { salesOrderId: requiredUuid(body?.salesOrderId, 'salesOrderId'), shipmentNumber: requiredString(body?.shipmentNumber, 'shipmentNumber', 100), note: optionalString(body?.note, 'note', 2000) ?? null };
     const ph = hashPayload(payload);
