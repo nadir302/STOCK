@@ -277,4 +277,26 @@ export class SupplyChainService {
     const ph = hashPayload({ supplierReturnId });
     try { const r = await this.prisma.$queryRaw<Array<{id:string}>>`SELECT public."reverse_supplier_return"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'reverse_supplier_return'}::text, ${idempotencyKey}::text, ${ph}::text, ${supplierReturnId}::uuid) AS id`; return { id: r[0]?.id, idempotencyKey }; } catch (e) { mapDbError(e); }
   }
+
+  async createReturnDisposition(user: RequestUser, body: any, idempotencyKey: string) {
+    const customerReturnLineId = requiredUuid(body?.customerReturnLineId, 'customerReturnLineId');
+    const dispositionKind = requiredString(body?.dispositionKind, 'dispositionKind', 50);
+    const allowed = ['RESTOCK', 'SCRAP', 'RETURN_TO_SUPPLIER'];
+    if (!allowed.includes(dispositionKind)) throw new BadRequestException({ error: { code: 'BAD_REQUEST', message: 'dispositionKind must be RESTOCK, SCRAP, or RETURN_TO_SUPPLIER' } });
+    const note = optionalString(body?.note, 'note', 2000) ?? null;
+    const ph = hashPayload({ customerReturnLineId, dispositionKind, note });
+    try {
+      const r = await this.prisma.$queryRaw<Array<{ id: string }>>`SELECT public."create_customer_return_disposition"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'return_disposition.create'}::text, ${idempotencyKey}::text, ${ph}::text, ${customerReturnLineId}::uuid, ${dispositionKind}::text, ${note}::text) AS id`;
+      return { id: r[0]?.id, idempotencyKey };
+    } catch (e) { mapDbError(e); }
+  }
+
+  async approveReturnDisposition(user: RequestUser, body: any, idempotencyKey: string) {
+    const dispositionId = requiredUuid(body?.dispositionId, 'dispositionId');
+    const ph = hashPayload({ dispositionId });
+    try {
+      const r = await this.prisma.$queryRaw<Array<{ id: string }>>`SELECT public."approve_customer_return_disposition"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'return_disposition.approve'}::text, ${idempotencyKey}::text, ${ph}::text, ${dispositionId}::uuid) AS id`;
+      return { id: r[0]?.id, idempotencyKey };
+    } catch (e) { mapDbError(e); }
+  }
 }

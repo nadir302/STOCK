@@ -189,6 +189,9 @@ describe('Slice A exhaustive runtime security matrix', () => {
     // Customer return
     const cr = (await post('/api/v1/customer-returns', tokenB, { salesOrderId: b.soId, returnNumber: `CR-${Date.now().toString().slice(-6)}` })).body;
     b.customerReturnId = cr.id;
+    // B-owned IDs for disposition cross-tenant cases (no full disposition setup needed; tenant-scoped lookup yields 404).
+    b.customerReturnLineId = b.customerReturnId;
+    b.customerReturnDispositionId = b.customerReturnId;
 
     // Supplier return
     const sr = (await post('/api/v1/supplier-returns', tokenB, { purchaseOrderId: b.poId, returnNumber: `SR-${Date.now().toString().slice(-6)}` })).body;
@@ -378,6 +381,8 @@ describe('Slice A exhaustive runtime security matrix', () => {
     c.push(post('POST /api/v1/customer-returns/submit', '/api/v1/customer-returns/submit', (ids) => ({ customerReturnId: ids.customerReturnId })));
     c.push(post('POST /api/v1/customer-returns/post', '/api/v1/customer-returns/post', (ids) => ({ customerReturnId: ids.customerReturnId })));
     c.push(post('POST /api/v1/customer-returns/reverse', '/api/v1/customer-returns/reverse', (ids) => ({ customerReturnId: ids.customerReturnId })));
+    c.push(post('POST /api/v1/customer-returns/dispositions', '/api/v1/customer-returns/dispositions', (ids) => ({ customerReturnLineId: ids.customerReturnLineId, dispositionKind: 'RESTOCK' })));
+    c.push(post('POST /api/v1/customer-returns/dispositions/approve', '/api/v1/customer-returns/dispositions/approve', (ids) => ({ dispositionId: ids.customerReturnDispositionId })));
 
     c.push(get('GET /api/v1/supplier-returns', () => '/api/v1/supplier-returns'));
     c.push(post('POST /api/v1/supplier-returns', '/api/v1/supplier-returns', (ids) => ({ purchaseOrderId: ids.poId, returnNumber: `SR${Date.now().toString().slice(-7)}` })));

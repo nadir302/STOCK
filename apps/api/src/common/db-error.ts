@@ -31,6 +31,16 @@ const CONSTRAINT_MAP: Record<string, { code: any; message?: string }> = {
   session_revocation_user_org_mismatch: { code: 'FORBIDDEN' },
   grn_reversal_exceeded: { code: 'INVALID_STATE_TRANSITION' },
   PurchaseOrderLine_returned_within_received_check: { code: 'INVALID_STATE_TRANSITION' },
+  return_disposition_sod_violation: { code: 'CONFLICT', message: 'Inspector cannot approve return disposition' },
+  return_disposition_exists: { code: 'CONFLICT' },
+  return_disposition_status_invalid: { code: 'INVALID_STATE_TRANSITION' },
+  return_disposition_return_not_posted: { code: 'INVALID_STATE_TRANSITION' },
+  return_disposition_not_quarantined: { code: 'INVALID_STATE_TRANSITION' },
+  return_disposition_line_not_posted: { code: 'INVALID_STATE_TRANSITION' },
+  return_disposition_approval_invalid: { code: 'CONFLICT' },
+  return_disposition_kind_invalid: { code: 'BAD_REQUEST' },
+  return_disposition_immutable: { code: 'CONFLICT' },
+  return_disposition_insufficient_stock: { code: 'CONFLICT' },
 };
 
 export function mapDbErrorToAppError(error: unknown): AppError | null {

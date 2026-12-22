@@ -95,6 +95,7 @@ describe('DB-1 schema, catalog and relational integrity (integration)', () => {
         'BillOfMaterialLine',
         'Customer',
         'CustomerReturn',
+        'CustomerReturnDisposition',
         'CustomerReturnLine',
         'CustomerReturnLineSerial',
         'Department',

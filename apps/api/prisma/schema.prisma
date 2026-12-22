@@ -224,6 +224,7 @@ model Organization {
   supplierReturns            SupplierReturn[]            @relation("SupplierReturnOrg")
   supplierReturnLines        SupplierReturnLine[]        @relation("SupplierReturnLineOrg")
   supplierReturnLineSerials  SupplierReturnLineSerial[]  @relation("SupplierReturnLineSerialOrg")
+  customerReturnDispositions CustomerReturnDisposition[] @relation("CustomerReturnDispositionOrg")
   billOfMaterials            BillOfMaterial[]            @relation("BillOfMaterialOrg")
   billOfMaterialLines        BillOfMaterialLine[]        @relation("BillOfMaterialLineOrg")
   productionOrders           ProductionOrder[]           @relation("ProductionOrderOrg")
@@ -324,6 +325,8 @@ model AppUser {
   supplierReturnsCreated        SupplierReturn[]        @relation("SupplierReturnCreatedBy")
   supplierReturnsPosted         SupplierReturn[]        @relation("SupplierReturnPostedBy")
   supplierReturnsReversed       SupplierReturn[]        @relation("SupplierReturnReversedBy")
+  customerReturnDispositionsInspected CustomerReturnDisposition[] @relation("CustomerReturnDispositionInspectedBy")
+  customerReturnDispositionsApproved  CustomerReturnDisposition[] @relation("CustomerReturnDispositionApprovedBy")
   billOfMaterialsCreated        BillOfMaterial[]        @relation("BillOfMaterialCreatedBy")
   billOfMaterialsActivated      BillOfMaterial[]        @relation("BillOfMaterialActivatedBy")
   billOfMaterialsArchived       BillOfMaterial[]        @relation("BillOfMaterialArchivedBy")
@@ -707,6 +710,7 @@ model StockMovement {
   salesShipmentLines     SalesShipmentLine[]     @relation("SalesShipmentLineMovement")
   customerReturnLines    CustomerReturnLine[]    @relation("CustomerReturnLineMovement")
   supplierReturnLines    SupplierReturnLine[]    @relation("SupplierReturnLineMovement")
+  customerReturnDispositions CustomerReturnDisposition[] @relation("CustomerReturnDispositionMovement")
   serialLinks            StockMovementSerial[]   @relation("StockMovementSerialMovement")
   reservationEvents      StockReservationEvent[] @relation("StockReservationEventMovement")
   adjustmentPostedFor    StockAdjustment[]       @relation("StockAdjustmentPostedMovement")
@@ -1322,6 +1326,7 @@ model CustomerReturn {
   postedByUser     AppUser?             @relation("CustomerReturnPostedBy", fields: [organizationId, postedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
   reversedByUser   AppUser?             @relation("CustomerReturnReversedBy", fields: [organizationId, reversedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
   lines            CustomerReturnLine[]
+  dispositions     CustomerReturnDisposition[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, returnNumber])
@@ -1348,6 +1353,7 @@ model CustomerReturnLine {
   lot                 ProductLot?                @relation("CustomerReturnLineLot", fields: [organizationId, lotId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
   movement            StockMovement?             @relation("CustomerReturnLineMovement", fields: [organizationId, movementId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
   serials             CustomerReturnLineSerial[]
+  disposition         CustomerReturnDisposition?
 
   @@unique([organizationId, id])
   @@unique([organizationId, customerReturnId, lineNo])
@@ -1437,6 +1443,45 @@ model SupplierReturnLineSerial {
   @@unique([organizationId, id])
   @@unique([organizationId, supplierReturnLineId, productSerialId])
   @@index([organizationId, productSerialId])
+}
+
+enum ReturnDispositionKind {
+  RESTOCK
+  SCRAP
+  RETURN_TO_SUPPLIER
+}
+
+enum ReturnDispositionStatus {
+  PENDING
+  APPROVED
+}
+
+model CustomerReturnDisposition {
+  id                   String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId       String                  @db.Uuid
+  customerReturnId     String                  @db.Uuid
+  customerReturnLineId String                  @db.Uuid
+  dispositionKind      ReturnDispositionKind
+  status               ReturnDispositionStatus @default(PENDING)
+  inspectedByUserId    String                  @db.Uuid
+  inspectedAt          DateTime                @default(now()) @db.Timestamptz(6)
+  approvedByUserId     String?                 @db.Uuid
+  approvedAt           DateTime?               @db.Timestamptz(6)
+  movementId           String?                 @db.Uuid
+  note                 String?                 @db.Text
+  createdAt            DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime                @default(now()) @updatedAt @db.Timestamptz(6)
+  organization         Organization            @relation("CustomerReturnDispositionOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  customerReturn       CustomerReturn          @relation(fields: [organizationId, customerReturnId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  customerReturnLine   CustomerReturnLine      @relation(fields: [organizationId, customerReturnLineId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  inspectedByUser      AppUser                 @relation("CustomerReturnDispositionInspectedBy", fields: [organizationId, inspectedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  approvedByUser       AppUser?                @relation("CustomerReturnDispositionApprovedBy", fields: [organizationId, approvedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  movement             StockMovement?          @relation("CustomerReturnDispositionMovement", fields: [organizationId, movementId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, customerReturnLineId])
+  @@index([organizationId, customerReturnId])
+  @@index([organizationId, status])
 }
 
 enum BillOfMaterialStatus {

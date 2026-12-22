@@ -52,3 +52,10 @@
 - **Inventory valuation report:** on-hand value = `sum(onHandQuantity * averageCost)` from `ProductCost`; products with stock but no ProductCost row contribute 0 value (same missing-cost basis assumption).
 - **Cross-tenant contract:** tenant-scoped missing/foreign resources return uniform 404 `RESOURCE_NOT_FOUND` (no existence leak), including DB function "not found in organization" / composite-FK cases mapped in `common/db-error.ts`.
 - **Unit test command:** `jest.unit.config.cjs` absent; use `node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand` (default `jest.config.cjs`).
+
+## Slice D (return disposition) assumptions
+- Disposition applies to **customer return lines** only, one disposition per line, full line quantity (no partial disposition). Scope limited to POSTED customer returns with line destinationState=QUARANTINED.
+- RESTOCK executes an approved QUARANTINE_RELEASE movement (QUARANTINED -> ON_HAND, same warehouse/location/lot). Required by baseline.
+- SCRAP executes a SCRAP movement from QUARANTINED (inventory-side effect).
+- RETURN_TO_SUPPLIER executes a SUPPLIER_RETURN movement from QUARANTINED (inventory-side effect only). **Assumption:** this does not create a SupplierReturn procurement document; physical/commercial supplier-return workflow remains separate. Confirm with product/operations.
+- No disposition cancellation/reopen flow (not specified).
