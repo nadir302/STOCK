@@ -1,0 +1,4 @@
+
+# Playwright e2e auth fixtures (secrets)
+e2e/.auth/
+**/.e2e-fixtures.json
