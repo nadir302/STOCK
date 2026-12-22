@@ -76,10 +76,11 @@ const ALL_PERMS = [
   'sales.read','sales.manage_customer','sales.create_order','sales.approve_order','sales.ship','sales.cancel_order',
   'manufacturing.read','manufacturing.manage_bom','manufacturing.manage_production',
   'returns.read','returns.manage_customer_return','returns.manage_supplier_return',
+  'quality.read','quality.inspect','quality.approve',
   'users.read','users.manage','roles.read','roles.manage',
 ];
 
-jest.setTimeout(30_000); // evidence-based: sequential 141-route matrix completed in ~30s on stockflow_test (5/5 PASS, 0 INTERNAL_ERROR)
+jest.setTimeout(30_000); // evidence-based: sequential 147-route matrix completed in ~30s on stockflow_test (5/5 PASS, 0 INTERNAL_ERROR)
 
 describe('Slice A exhaustive runtime security matrix', () => {
   let owner: Pool;
@@ -170,7 +171,7 @@ describe('Slice A exhaustive runtime security matrix', () => {
     await post('/api/v1/purchase-orders/approve', tokenBApprover, { purchaseOrderId: b.poId });
     const grn = (await post('/api/v1/goods-receipts', tokenB, { purchaseOrderId: b.poId, receiptNumber: `GRN-${Date.now().toString().slice(-6)}` })).body;
     b.grnId = grn.id;
-    const grnLineRes = await post('/api/v1/goods-receipts/lines', tokenB, { goodsReceiptId: b.grnId, purchaseOrderLineId: b.poLineId, lineNo: 1, receivedQuantity: '2' });
+    const grnLineRes = await post('/api/v1/goods-receipts/lines', tokenB, { goodsReceiptId: b.grnId, purchaseOrderLineId: b.poLineId, lineNo: 1, receivedQuantity: '2', destinationState: 'QUARANTINED' });
     b.grnLineId = (grnLineRes.body?.id as string | undefined) ?? b.poLineId;
 
     // SO (nested lines)
@@ -243,6 +244,17 @@ describe('Slice A exhaustive runtime security matrix', () => {
     const role = (await post('/api/v1/admin/roles', tokenB, { code: `MROLE_${Date.now().toString().slice(-5)}`, name: 'Matrix Role' })).body;
     b.roleId = role.id;
     b.targetUserId = userBId;
+
+    // Quality inspection fixture (Slice E) for tenant B
+    await post('/api/v1/goods-receipts/submit', tokenB, { goodsReceiptId: b.grnId });
+    await post('/api/v1/goods-receipts/post', tokenB, { goodsReceiptId: b.grnId });
+    const qi = (await post('/api/v1/quality-inspections', tokenB, { goodsReceiptId: b.grnId })).body;
+    b.qualityInspectionId = qi.id as string;
+    const qiItems = await owner.query(
+      'SELECT id FROM "InspectionItem" WHERE "organizationId"=$1 AND "qualityInspectionId"=$2 ORDER BY "id" LIMIT 1',
+      [orgB.id, b.qualityInspectionId],
+    );
+    b.qualityInspectionItemId = qiItems.rows[0]?.id as string;
   });
 
   type Case = {
@@ -358,6 +370,12 @@ describe('Slice A exhaustive runtime security matrix', () => {
     c.push(post('POST /api/v1/goods-receipts/submit', '/api/v1/goods-receipts/submit', (ids) => ({ goodsReceiptId: ids.grnId })));
     c.push(post('POST /api/v1/goods-receipts/post', '/api/v1/goods-receipts/post', (ids) => ({ goodsReceiptId: ids.grnId })));
     c.push(post('POST /api/v1/goods-receipts/reverse', '/api/v1/goods-receipts/reverse', (ids) => ({ goodsReceiptId: ids.grnId })));
+
+    // Quality inspection (Slice E)
+    c.push(get('GET /api/v1/quality-inspections', () => '/api/v1/quality-inspections'));
+    c.push(post('POST /api/v1/quality-inspections', '/api/v1/quality-inspections', (ids) => ({ goodsReceiptId: ids.grnId })));
+    c.push(post('POST /api/v1/quality-inspections/items', '/api/v1/quality-inspections/items', (ids) => ({ inspectionItemId: ids.qualityInspectionItemId, status: 'PASSED' })));
+    c.push(post('POST /api/v1/quality-inspections/approve', '/api/v1/quality-inspections/approve', (ids) => ({ qualityInspectionId: ids.qualityInspectionId })));
 
     c.push(get('GET /api/v1/customers', () => '/api/v1/customers'));
     c.push(post('POST /api/v1/customers', '/api/v1/customers', () => ({ code: `CUS${Date.now().toString().slice(-7)}`, name: 'C' }), 'no-resource'));

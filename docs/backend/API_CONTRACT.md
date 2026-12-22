@@ -1,7 +1,7 @@
 # StockFlow 360 - Backend API Contract
 
-**Date:** 2026-12-21 (reconciled to final validated state)  
-**Canonical machine-readable spec:** `docs/api/openapi.json` (OpenAPI 3.0.3, **141 operations, 73 component schemas**).  
+**Date:** 2026-12-22 (reconciled through Slice E)  
+**Canonical machine-readable spec:** `docs/api/openapi.json` (OpenAPI 3.0.3, **147 operations, 76 component schemas**).  
 Regenerate with `cd apps/api && node scripts/generate-openapi.mjs`; drift test `apps/api/test/openapi-contract.integration-spec.ts` asserts the spec matches registered NestJS route metadata.
 
 ## Base & authentication
@@ -61,7 +61,7 @@ Regenerate with `cd apps/api && node scripts/generate-openapi.mjs`; drift test `
 - Same key + different actor => `409 IDEMPOTENCY_ACTOR_MISMATCH`.
 - Failed validation/business transaction rolls back claim (key not burned). See `docs/backend/IDEMPOTENCY_AUDIT.md`.
 
-## Endpoint inventory (141 routes)
+## Endpoint inventory (147 routes)
 
 | Group | Count | Routes (summary) |
 |---|---:|---|
@@ -73,8 +73,9 @@ Regenerate with `cd apps/api && node scripts/generate-openapi.mjs`; drift test `
 | Warehouses | 12 | warehouses list/create/get/update/archive, locations list/create/update/archive, zones list/create/update |
 | Inventory | 29 | balances/movements/reservations/reconciliation/traceability/lot+serial genealogy; movement post/reverse/transfer-group reverse; reservations create/consume/release/expire; adjustments create/submit/approve/reject/post; counts create/lines/record/submit/approve/post; transfer-discrepancies create/approve/cancel/resolve |
 | Manufacturing | 10 | BOMs list/create/lines/activate/archive; production orders list/create/components/post/reverse |
-| Supply chain | 41 | suppliers/customers create+list; purchase orders (+lines/submit/approve/reject/cancel); goods receipts (+lines/submit/post/reverse); sales orders (+submit/approve/reject/cancel); sales shipments (+lines/submit/post/reverse); customer returns (+lines/submit/post/reverse); supplier returns (+lines/submit/post/reverse) |
+| Supply chain | 43 | suppliers/customers create+list; purchase orders (+lines/submit/approve/reject/cancel); goods receipts (+lines/submit/post/reverse); sales orders (+submit/approve/reject/cancel); sales shipments (+lines/submit/post/reverse); customer returns (+lines/submit/post/reverse); supplier returns (+lines/submit/post/reverse); customer return dispositions create/approve (`returns.manage_customer_return`) |
+| Quality inspection | 4 | `GET /quality-inspections` (`quality.read`), `POST /quality-inspections` (`quality.inspect`), `POST /quality-inspections/items` (`quality.inspect`), `POST /quality-inspections/approve` (`quality.approve`) - all mutating routes idempotent |
 | Reports (read-only) | 9 | inventory-valuation, movement-history, low-stock, stock-by-warehouse-lot, expiring-lots, production-consumption-variance, transfer-discrepancies, returns-summary, supplier-performance (`reports.read`) |
 | Transfers | 8 | transfer-orders list/create/get/lines/approve/cancel/dispatch/receive |
 
-Total: **141** operations. For exact method/path/request/response schemas, use `docs/api/openapi.json` (authoritative).
+Total: **147** operations. For exact method/path/request/response schemas, use `docs/api/openapi.json` (authoritative).

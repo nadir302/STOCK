@@ -41,7 +41,67 @@ const CONSTRAINT_MAP: Record<string, { code: any; message?: string }> = {
   return_disposition_kind_invalid: { code: 'BAD_REQUEST' },
   return_disposition_immutable: { code: 'CONFLICT' },
   return_disposition_insufficient_stock: { code: 'CONFLICT' },
+  quality_inspection_sod_violation: { code: 'CONFLICT', message: 'Inspector or recorder cannot approve quality inspection' },
+  quality_inspection_exists: { code: 'CONFLICT' },
+  quality_inspection_status_invalid: { code: 'INVALID_STATE_TRANSITION' },
+  quality_inspection_receipt_not_posted: { code: 'INVALID_STATE_TRANSITION' },
+  quality_inspection_no_quarantined_lines: { code: 'INVALID_STATE_TRANSITION' },
+  quality_inspection_not_quarantined: { code: 'INVALID_STATE_TRANSITION' },
+  quality_inspection_line_not_posted: { code: 'INVALID_STATE_TRANSITION' },
+  quality_inspection_line_mismatch: { code: 'INVALID_STATE_TRANSITION' },
+  quality_inspection_item_already_recorded: { code: 'INVALID_STATE_TRANSITION' },
+  quality_inspection_no_items: { code: 'INVALID_STATE_TRANSITION' },
+  quality_inspection_incomplete: { code: 'INVALID_STATE_TRANSITION' },
+  quality_inspection_approval_invalid: { code: 'CONFLICT' },
+  quality_inspection_immutable: { code: 'CONFLICT' },
+  quality_inspection_item_invalid: { code: 'BAD_REQUEST' },
+  quality_inspection_disposition_invalid: { code: 'BAD_REQUEST' },
+  quality_inspection_insufficient_stock: { code: 'CONFLICT' },
+  quality_inspection_stock_not_found: { code: 'RESOURCE_NOT_FOUND' },
 };
+
+// PostgreSQL's driver adapter can drop the CONSTRAINT field on 23514 errors.
+// These deterministic message rules mirror the constraint map for quality
+// inspection triggers/functions when only the RAISE message is available.
+const QUALITY_MESSAGE_RULES: Array<{
+  test: RegExp;
+  code: 'CONFLICT' | 'INVALID_STATE_TRANSITION' | 'BAD_REQUEST' | 'RESOURCE_NOT_FOUND';
+  message?: string;
+}> = [
+  {
+    test: /Inspector cannot approve quality inspection|Inspection recorder cannot approve quality inspection/i,
+    code: 'CONFLICT',
+    message: 'Inspector or recorder cannot approve quality inspection',
+  },
+  {
+    test: /Quality inspection is immutable|Approved quality inspection is immutable|Quality inspection identity is immutable|Inspection item is immutable|Inspection item identity is immutable|Decided inspection item is immutable|Inspection item belongs to a finalized inspection/i,
+    code: 'CONFLICT',
+  },
+  {
+    test: /Quality inspection already exists for goods receipt|Inspection item already exists for goods receipt line/i,
+    code: 'CONFLICT',
+  },
+  {
+    test: /Approved quality inspection requires approver and approvedAt|Inspection items are missing execution movements/i,
+    code: 'CONFLICT',
+  },
+  {
+    test: /Insufficient quarantined stock for quality inspection/i,
+    code: 'CONFLICT',
+  },
+  {
+    test: /Quality inspection has no items|Quality inspection has undecided items?|PASSED inspection requires all items PASSED|FAILED inspection requires at least one FAILED item|QUARANTINED inspection requires quarantined items and no failed items|Invalid quality inspection transition|New quality inspection must be PENDING|Only POSTED goods receipts can be inspected|Only POSTED goods receipts can be approved for inspection|Goods receipt has no QUARANTINED lines|Goods receipt line has no posted movement|Only QUARANTINED goods receipt lines can be inspected|Only QUARANTINED goods receipt lines can be dispositioned|Quality inspection is not PENDING|Inspection item decision already recorded|Inspection item line does not belong to receipt|Only PENDING quality inspection can be approved/i,
+    code: 'INVALID_STATE_TRANSITION',
+  },
+  {
+    test: /Invalid inspection item status|Invalid inspection item decision|New inspection item must be PENDING|FAILED inspection item requires disposition|Disposition is only allowed for FAILED inspection item|Disposition is only allowed for FAILED items|FAILED item requires disposition SCRAP or RETURN_TO_SUPPLIER|Invalid inspection item disposition|Item decision cannot set movement before approval|Inspection item movement can only be set once at approval|Quarantined item cannot receive a movement/i,
+    code: 'BAD_REQUEST',
+  },
+  {
+    test: /Stock balance row missing for quality inspection/i,
+    code: 'RESOURCE_NOT_FOUND',
+  },
+];
 
 export function mapDbErrorToAppError(error: unknown): AppError | null {
   if (error instanceof AppError) return error;
@@ -76,6 +136,16 @@ export function mapDbErrorToAppError(error: unknown): AppError | null {
   for (const [name, m] of Object.entries(CONSTRAINT_MAP)) {
     if (message.includes(name)) {
       return new AppError(m.code, m.message ? { message: m.message } : undefined);
+    }
+  }
+
+  // Quality inspection guards/functions raise deterministic messages when the
+  // adapter omits the constraint field.
+  if (pgCode === '23514') {
+    for (const rule of QUALITY_MESSAGE_RULES) {
+      if (rule.test.test(message)) {
+        return new AppError(rule.code, rule.message ? { message: rule.message } : undefined);
+      }
     }
   }
 

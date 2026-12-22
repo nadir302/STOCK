@@ -59,3 +59,17 @@
 - SCRAP executes a SCRAP movement from QUARANTINED (inventory-side effect).
 - RETURN_TO_SUPPLIER executes a SUPPLIER_RETURN movement from QUARANTINED (inventory-side effect only). **Assumption:** this does not create a SupplierReturn procurement document; physical/commercial supplier-return workflow remains separate. Confirm with product/operations.
 - No disposition cancellation/reopen flow (not specified).
+
+## Slice E (goods receipt quality inspection) assumptions
+- Scope is the minimum authorized baseline: `QualityInspection` and `InspectionItem` tables for **goods receipts** (incoming goods). Customer/supplier returns and manufacturing outputs are not inspection-gated in this slice.
+- One `QualityInspection` per goods receipt; only `POSTED` receipts with at least one `QUARANTINED` goods receipt line are inspectable.
+- One `InspectionItem` per `QUARANTINED` `GoodsReceiptLine`, always for the full received line quantity (no partial inspection/disposition).
+- Item recording decisions: `PENDING` -> `PASSED` | `FAILED` | `QUARANTINED`. `FAILED` requires `dispositionKind` `SCRAP` or `RETURN_TO_SUPPLIER`; non-`FAILED` items must not carry a disposition. Decided items are immutable before approval (no re-record/reopen).
+- Recording a decision does not move stock: quarantined stock stays quarantined/not available until an authorized approval.
+- Approval SoD: approver must differ from the inspection creator (`inspectedByUserId`) and from every item recorder (`recordedByUserId`). Permission `quality.approve` alone is insufficient if SoD fails.
+- Approval atomically executes inventory movements: `PASSED` => `QUARANTINE_RELEASE` (QUARANTINED -> ON_HAND at the receipt destination warehouse/location/lot; `businessReferenceType` `QUALITY_INSPECTION_PASS`), `FAILED` + `SCRAP` => `SCRAP` movement, `FAILED` + `RETURN_TO_SUPPLIER` => `SUPPLIER_RETURN` movement (inventory-side effect only), `QUARANTINED` => no movement. `quantity` is the line received quantity. One `InspectionItem.movementId` is stamped per executed item.
+- `RETURN_TO_SUPPLIER` does **not** create a `SupplierReturn` procurement document; only the `SUPPLIER_RETURN` inventory movement is recorded (same explicit assumption as Slice D). Confirm with product/operations.
+- Final inspection status precedence on approval: `FAILED` if any item `FAILED`, else `QUARANTINED` if any item `QUARANTINED`, else `PASSED`. All items must be decided before approval; approval happens once and is terminal.
+- Permissions seeded: `quality.read` (list), `quality.inspect` (create inspection, record item), `quality.approve` (approve), all granted to `ORG_ADMIN`.
+- Inspection decisions/executions are audited (`quality.inspection.created`, `quality.inspection.item_recorded`, `quality.inspection.item_executed`, `quality.inspection.approved`) and idempotency operations added to `IdempotencyRecord_operation_check`: `quality_inspection.create`, `quality_inspection.record_item`, `quality_inspection.approve`.
+- No inspection plans/sampling, CAPA/non-conformance lifecycle, cancellation/reopen, partial quantity, or lot-level split inspections invented; those require owner business-policy decisions.

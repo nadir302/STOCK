@@ -39,6 +39,39 @@
 - No CI/fresh-deploy/backup-restore drill.
 - Full suite was green on this run; this is not a production-readiness claim.
 
-## Honest status
+## Honest status (historical Phase B checkpoint)
 - **PASS:** TypeScript, unit tests, prepare/migrate on stockflow_test (19 migrations), full integration suite (51/378), security matrix (141 routes), OpenAPI contract/route coverage, targeted regressions.
-- **BLOCKED / NOT IMPLEMENTED:** D returns inspection/disposition (DB-5c), E quality inspection, H transportation/delivery, platform-wide org creation. See KNOWN_LIMITATIONS and MASTER_BACKEND_COMPLETION_REPORT.
+- **BLOCKED / NOT IMPLEMENTED (at that checkpoint):** D returns inspection/disposition (DB-5c), E quality inspection, H transportation/delivery, platform-wide org creation. See KNOWN_LIMITATIONS and MASTER_BACKEND_COMPLETION_REPORT.
+
+## Slice E validation (2026-12-22)
+
+**Branch:** `backend-finish` (no push)  
+**HEAD at validation:** `c0020a2` (Slice D commit) + Slice E working changes  
+**DB used:** disposable local `stockflow_test` only. Before every DB-touching command, `.env` was loaded via dotenv and `TEST_MIGRATION_DATABASE_URL` / `TEST_DATABASE_URL` pathnames were printed as `stockflow_test` (no URLs/secrets printed).
+
+| Step | Command (apps/api unless noted) | Result |
+|---|---|---|
+| Prisma generate | `node node_modules/prisma/build/index.js generate` | PASS - Prisma Client 7.10.1 |
+| DB reset + migrations | `node scripts/prepare-test-db.mjs` after DB identity check | PASS - recreated `stockflow_test`, applied 21 migrations incl. `20261221250000_e_goods_receipt_quality_inspection` |
+| TypeScript | `node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json` | PASS (exit 0) |
+| Focused Slice E tests | `jest --config ./jest.integration.config.cjs --runInBand --testTimeout=60000 test/e-quality-inspection.integration-spec.ts` | PASS - 1 suite / 8 tests (19.08 s) |
+| Unit tests | `node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand` | PASS - 4 suites / 24 tests (5.977 s) |
+| OpenAPI regeneration | `node scripts/generate-openapi.mjs` | PASS - 147 operations / 76 DTO schemas, no manual JSON edit |
+| OpenAPI contract + route audit | `jest ... test/openapi-contract.integration-spec.ts test/s1-security-route-audit.integration-spec.ts` | PASS - 2 suites / 5 tests (8.551 s) |
+| Runtime security matrix | `jest ... --testTimeout=30000 test/s2-runtime-security-matrix.integration-spec.ts --verbose` | PASS - 1 suite / 431 tests (30.112 s); `SECURITY_MATRIX_COUNTS {"routes":147,"cases":147,"tests401":144,"tests403":142,"testsCrossTenant":142}`; `INTERNAL_ERROR count: 0` |
+| Full integration suite | `jest --config ./jest.integration.config.cjs --runInBand --testTimeout=60000` (fresh DB) | PASS - 53 suites / 818 tests, exit 0 (437.527 s) |
+
+### DB allow-list / privilege evidence
+- Seeded permission catalog: 43 permissions (adds `quality.read`, `quality.inspect`, `quality.approve`, granted to `ORG_ADMIN`).
+- `IdempotencyRecord_operation_check`: 104 operations; E adds only `quality_inspection.create`, `quality_inspection.record_item`, `quality_inspection.approve` on top of the Slice D baseline (101).
+- Audit metadata allow-list: 61 keys; E adds only `qualityInspectionId`, `inspectionItemId`, `recordedByUserId` on top of the Slice D baseline (58).
+- `QualityInspection` / `InspectionItem`: `REVOKE ALL FROM PUBLIC`; runtime role has `SELECT` only; writes occur only through `SECURITY DEFINER` functions with pinned `search_path = pg_catalog, public` and in-DB permission/tenant/SoD checks.
+- DB function audit events verified in focused tests: `quality.inspection.created`, `quality.inspection.item_recorded`, `quality.inspection.item_executed`, `quality.inspection.approved`.
+
+### Failures found and fixed during Slice E gate
+1. **Broad message-fallback regression:** initial `db-error.ts` quality fallback matched the generic engine message `Stock balance delta would violate invariants`, mis-mapping sales shipment insufficient-stock responses from 400 to 409. Fixed by removing the generic rule and wrapping the quality approval movement call in the new E migration to re-raise engine movement failures with quality-specific messages/constraints (`quality_inspection_insufficient_stock` / `quality_inspection_stock_not_found`). Added focused test coverage for the deterministic adapter fallback (quality error => 409, generic inventory message still => 400). Sales shipment tests restored to PASS in the full suite.
+2. **Stale permission-count assertion:** `db2-catalog-warehouse.integration-spec.ts` expected 40 seeded permissions; updated to 43 with assertions for the three additive quality permissions (no privilege widening beyond ORG_ADMIN seed).
+
+### Slice E status
+- **IMPLEMENTED (minimum authorized baseline):** Goods Receipt quality inspection for POSTED receipts with QUARANTINED lines; states `PENDING`/`PASSED`/`FAILED`/`QUARANTINED`; approval atomically executes `QUARANTINE_RELEASE` for PASSED, `SCRAP`/`SUPPLIER_RETURN` for FAILED dispositions, no movement for QUARANTINED; SoD (inspector/recorder != approver); tenant-isolated API and DB functions; idempotent replay/conflict; audit rows.
+- **NOT IMPLEMENTED (outside authorized minimum / policy decisions pending):** inspection plans/sampling, CAPA/non-conformance lifecycle, partial-line or partial-quantity disposition, re-inspection/approval reopening, dedicated `SupplierReturn` document creation for `RETURN_TO_SUPPLIER`, H transportation/delivery, platform-wide organization creation. Not production-ready.

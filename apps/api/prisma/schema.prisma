@@ -225,6 +225,8 @@ model Organization {
   supplierReturnLines        SupplierReturnLine[]        @relation("SupplierReturnLineOrg")
   supplierReturnLineSerials  SupplierReturnLineSerial[]  @relation("SupplierReturnLineSerialOrg")
   customerReturnDispositions CustomerReturnDisposition[] @relation("CustomerReturnDispositionOrg")
+  qualityInspections         QualityInspection[]         @relation("QualityInspectionOrg")
+  inspectionItems            InspectionItem[]            @relation("InspectionItemOrg")
   billOfMaterials            BillOfMaterial[]            @relation("BillOfMaterialOrg")
   billOfMaterialLines        BillOfMaterialLine[]        @relation("BillOfMaterialLineOrg")
   productionOrders           ProductionOrder[]           @relation("ProductionOrderOrg")
@@ -327,6 +329,9 @@ model AppUser {
   supplierReturnsReversed       SupplierReturn[]        @relation("SupplierReturnReversedBy")
   customerReturnDispositionsInspected CustomerReturnDisposition[] @relation("CustomerReturnDispositionInspectedBy")
   customerReturnDispositionsApproved  CustomerReturnDisposition[] @relation("CustomerReturnDispositionApprovedBy")
+  qualityInspectionsInspected   QualityInspection[]     @relation("QualityInspectionInspectedBy")
+  qualityInspectionsApproved    QualityInspection[]     @relation("QualityInspectionApprovedBy")
+  inspectionItemsRecorded       InspectionItem[]        @relation("InspectionItemRecordedBy")
   billOfMaterialsCreated        BillOfMaterial[]        @relation("BillOfMaterialCreatedBy")
   billOfMaterialsActivated      BillOfMaterial[]        @relation("BillOfMaterialActivatedBy")
   billOfMaterialsArchived       BillOfMaterial[]        @relation("BillOfMaterialArchivedBy")
@@ -711,6 +716,7 @@ model StockMovement {
   customerReturnLines    CustomerReturnLine[]    @relation("CustomerReturnLineMovement")
   supplierReturnLines    SupplierReturnLine[]    @relation("SupplierReturnLineMovement")
   customerReturnDispositions CustomerReturnDisposition[] @relation("CustomerReturnDispositionMovement")
+  inspectionItems        InspectionItem[]        @relation("InspectionItemMovement")
   serialLinks            StockMovementSerial[]   @relation("StockMovementSerialMovement")
   reservationEvents      StockReservationEvent[] @relation("StockReservationEventMovement")
   adjustmentPostedFor    StockAdjustment[]       @relation("StockAdjustmentPostedMovement")
@@ -1055,6 +1061,7 @@ model GoodsReceipt {
   postedByUser     AppUser?           @relation("GoodsReceiptPostedBy", fields: [organizationId, postedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
   reversedByUser   AppUser?           @relation("GoodsReceiptReversedBy", fields: [organizationId, reversedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
   lines            GoodsReceiptLine[]
+  qualityInspection QualityInspection?
 
   @@unique([organizationId, id])
   @@unique([organizationId, receiptNumber])
@@ -1082,6 +1089,7 @@ model GoodsReceiptLine {
   movement            StockMovement?           @relation("GoodsReceiptLineMovement", fields: [organizationId, movementId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
   serials             GoodsReceiptLineSerial[]
   supplierReturnLines SupplierReturnLine[]
+  inspectionItem      InspectionItem?
 
   @@unique([organizationId, id])
   @@unique([organizationId, goodsReceiptId, lineNo])
@@ -1481,6 +1489,66 @@ model CustomerReturnDisposition {
   @@unique([organizationId, id])
   @@unique([organizationId, customerReturnLineId])
   @@index([organizationId, customerReturnId])
+  @@index([organizationId, status])
+}
+
+enum QualityInspectionStatus {
+  PENDING
+  PASSED
+  FAILED
+  QUARANTINED
+}
+
+enum InspectionDispositionKind {
+  SCRAP
+  RETURN_TO_SUPPLIER
+}
+
+model QualityInspection {
+  id                String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String                  @db.Uuid
+  goodsReceiptId    String                  @db.Uuid
+  status            QualityInspectionStatus @default(PENDING)
+  inspectedByUserId String                  @db.Uuid
+  inspectedAt       DateTime                @default(now()) @db.Timestamptz(6)
+  approvedByUserId  String?                 @db.Uuid
+  approvedAt        DateTime?               @db.Timestamptz(6)
+  note              String?                 @db.Text
+  createdAt         DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime                @default(now()) @updatedAt @db.Timestamptz(6)
+  organization      Organization            @relation("QualityInspectionOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  goodsReceipt      GoodsReceipt            @relation(fields: [organizationId, goodsReceiptId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  inspectedByUser   AppUser                 @relation("QualityInspectionInspectedBy", fields: [organizationId, inspectedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  approvedByUser    AppUser?                @relation("QualityInspectionApprovedBy", fields: [organizationId, approvedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  items             InspectionItem[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, goodsReceiptId])
+  @@index([organizationId, status])
+}
+
+model InspectionItem {
+  id                  String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String                    @db.Uuid
+  qualityInspectionId String                    @db.Uuid
+  goodsReceiptLineId  String                    @db.Uuid
+  status              QualityInspectionStatus   @default(PENDING)
+  dispositionKind     InspectionDispositionKind?
+  recordedByUserId    String                    @db.Uuid
+  movementId          String?                   @db.Uuid
+  note                String?                   @db.Text
+  createdAt           DateTime                  @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime                  @default(now()) @updatedAt @db.Timestamptz(6)
+  organization        Organization              @relation("InspectionItemOrg", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  qualityInspection   QualityInspection         @relation(fields: [organizationId, qualityInspectionId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  goodsReceiptLine    GoodsReceiptLine          @relation(fields: [organizationId, goodsReceiptLineId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  recordedByUser      AppUser                   @relation("InspectionItemRecordedBy", fields: [organizationId, recordedByUserId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+  movement            StockMovement?            @relation("InspectionItemMovement", fields: [organizationId, movementId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, qualityInspectionId, goodsReceiptLineId])
+  @@unique([organizationId, goodsReceiptLineId])
+  @@index([organizationId, qualityInspectionId])
   @@index([organizationId, status])
 }
 

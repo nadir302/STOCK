@@ -1,20 +1,24 @@
 # SECURITY AUDIT (final snapshot)
 
-**Date:** 2026-12-21  | **Branch:** backend-finish  | **HEAD:** 6056291
+**Date:** 2026-12-22  | **Branch:** backend-finish  | **Base HEAD:** c0020a2 + Slice E changes
 
 ## Controls verified
 - AuthN: JWT access/refresh (HttpOnly refresh cookie), session revocation checks. 401 on missing/invalid token (runtime matrix).
 - AuthZ: permission-guarded routes; 403 for missing permission (runtime matrix). Route audit enforces guard metadata.
-- Tenant isolation: organizationId scoping in services/DB functions; cross-tenant access returns uniform 404 `RESOURCE_NOT_FOUND` (no existence leak) including DB tenant-not-found/23503 composite-FK cases mapped in `common/db-error.ts`. Matrix covers cross-tenant 404.
+- Slice E authorization: `quality.read` (list), `quality.inspect` (create inspection / record item), `quality.approve` (approve); seeded and granted to `ORG_ADMIN`. Approval SoD in DB function/trigger: approver must differ from inspection creator and every item recorder (`quality_inspection_sod_violation` -> 409 CONFLICT).
+- Slice E protected data: `REVOKE ALL FROM PUBLIC` on `QualityInspection`/`InspectionItem`; `stockflow_runtime` has SELECT only; writes only through `SECURITY DEFINER` functions with pinned `search_path = pg_catalog, public`, in-DB permission/tenant/state checks; execute revoked from PUBLIC and granted only to `stockflow_runtime`.
+- Tenant isolation: organizationId scoping in services/DB functions; cross-tenant access returns uniform 404 `RESOURCE_NOT_FOUND` (no existence leak) including DB tenant-not-found/23503 composite-FK cases mapped in `common/db-error.ts`. Matrix covers cross-tenant 404 and list isolation (147 routes).
 - DB privilege model: migrations REVOKE ALL FROM PUBLIC, GRANT execute/select as needed to `stockflow_runtime`; SECURITY DEFINER functions use pinned `search_path = pg_catalog, public`; DB-side permission/assert checks in functions.
-- Validation: route-level strict ValidationPipe (whitelist + forbidNonWhitelisted + transform); no global pipe. Decimal strings validated; no `@IsNumber/@Min` for money/qty.
-- Idempotency: Idempotency-Key required on mutating business endpoints; DB claim/complete; payload hash + actor binding; mismatch/conflict mapped.
+- Validation: route-level strict ValidationPipe (whitelist + forbidNonWhitelisted + transform); no global pipe. Decimal strings validated; no `@IsNumber/@Min` for money/qty. Slice E DTOs reject excess fields, invalid UUID/enums, and FAILED-without-disposition / non-FAILED-with-disposition combinations.
+- Idempotency: Idempotency-Key required on mutating business endpoints; DB claim/complete; payload hash + actor binding; mismatch/conflict mapped. Slice E operations added to `IdempotencyRecord_operation_check` (104 total; 3 new ops).
+- Audit: Slice E decisions emit `quality.inspection.created`, `quality.inspection.item_recorded`, `quality.inspection.item_executed`, `quality.inspection.approved`; metadata allow-list extended by only 3 keys (61 total). Protected table mutations audited in DB functions.
 - No secrets printed; test DB `stockflow_test` only.
 
 ## Evidence
-- `s2-runtime-security-matrix.integration-spec.ts`: PASS (141 routes).
-- `s1-security-route-audit.integration-spec.ts`: PASS.
-- Full integration suite: 51 suites / 378 tests PASS.
+- `s2-runtime-security-matrix.integration-spec.ts`: PASS (147 routes, 431 tests, `INTERNAL_ERROR count: 0`).
+- `s1-security-route-audit.integration-spec.ts`: PASS (route audit).
+- `e-quality-inspection.integration-spec.ts`: PASS (8 tests incl. permissions, protected-table privileges, SoD, cross-tenant 404, list isolation, idempotent replay/conflict).
+- Full integration suite: 53 suites / 818 tests PASS, exit 0.
 
 ## Residual risks / not proven
 - No penetration test / fuzzing / SAST/DAST pipeline.

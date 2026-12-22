@@ -244,7 +244,7 @@ const paginatedPaths = new Set([
   'inventory/balances', 'inventory/movements', 'inventory/reservations',
   'manufacturing/boms', 'manufacturing/orders',
   'suppliers', 'purchase-orders', 'goods-receipts', 'customers', 'sales-orders',
-  'sales-shipments', 'customer-returns', 'supplier-returns',
+  'sales-shipments', 'customer-returns', 'supplier-returns', 'quality-inspections',
 ]);
 
 const paths = {};

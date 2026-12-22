@@ -1,28 +1,29 @@
 # MASTER BACKEND COMPLETION REPORT (backend-finish)
 
-**Date:** 2026-12-21  
+**Date:** 2026-12-22  
 **Branch:** `backend-finish` (no push)  
-**HEAD:** 6056291  
+**HEAD at validation:** `c0020a2` (Slice D commit) + Slice E changes  
 **DB (disposable test only):** `stockflow_test` (verified before every DB-touching command)
 
 ## Final validation status (real evidence)
-- Prisma migrations applied on `stockflow_test`: **PASS** (19 migrations).
-- TypeScript (`tsc --noEmit`): **PASS**.
+- Prisma migrations applied on `stockflow_test`: **PASS** (21 migrations, including Slice E `20261221250000_e_goods_receipt_quality_inspection`).
+- TypeScript (`tsc --noEmit`): **PASS** (exit 0).
 - Unit tests (`jest --runInBand`, default `jest.config.cjs`): **PASS** (4 suites / 24 tests).
-- Full integration suite (`jest.integration.config.cjs --runInBand --testTimeout=60000`): **PASS** (51 suites / 378 tests, exit 0).
-- Runtime security matrix: **PASS** (141 routes, included in full suite).
-- OpenAPI contract/route coverage: **PASS** (141 operations / 73 schemas, regenerated from source).
+- Focused Slice E integration tests (`e-quality-inspection.integration-spec.ts`): **PASS** (1 suite / 8 tests).
+- Full integration suite (`jest.integration.config.cjs --runInBand --testTimeout=60000`, fresh DB): **PASS** (53 suites / 818 tests, exit 0, 437.527 s).
+- Runtime security matrix: **PASS** (147 routes / 431 tests, `INTERNAL_ERROR count: 0`, included in full suite).
+- OpenAPI contract/route coverage: **PASS** (147 operations / 76 schemas, regenerated from source; contract + route audit 2 suites / 5 tests).
 - No production-readiness claim.
 
 ## Slice status (A-J)
 
 | Slice | Status | Evidence / notes |
 |---|---|---|
-| A Security/runtime hardening | DONE (targeted) | Runtime security matrix covers 141 routes (401/403/cross-tenant 404/validation/idempotency where applicable). Cross-tenant DB not-found mapped to uniform 404 `RESOURCE_NOT_FOUND`. |
+| A Security/runtime hardening | DONE (targeted) | Runtime security matrix covers 147 routes (401/403/cross-tenant 404/validation/idempotency where applicable). Cross-tenant DB not-found mapped to uniform 404 `RESOURCE_NOT_FOUND`. |
 | B DB-3b HTTP surface (adjustments/counts/discrepancies) | DONE (targeted) | 15 endpoints wired with DTOs/service/controller; integration tests present; matrix/OpenAPI covered. |
 | C Catalog/warehouse mutations | DONE (targeted) | Update/archive/create/list endpoints; SKU immutable (409); tracking-lock check; WarehouseZone CRUD; cursor pagination compat; additive migration 20261221190000. |
-| D Returns inspection/disposition | BLOCKED | DB-5c business decisions required (inspection stages, disposition codes/transitions, SoD, no-availability-before-approved-disposition). No rules invented. |
-| E Quality inspection | BLOCKED | Quality policy/design decisions required. |
+| D Returns inspection/disposition | DONE (minimum baseline, scoped) | Additive migration `20261221240000_d_return_disposition`: `CustomerReturnDisposition` for POSTED customer return lines with destinationState=QUARANTINED; RESTOCK -> `QUARANTINE_RELEASE`, SCRAP -> `SCRAP`, RETURN_TO_SUPPLIER -> inventory-side `SUPPLIER_RETURN` (no SupplierReturn document); SoD inspector!=approver; idempotent API create/approve; 6 tests PASS. No cancellation/partial disposition/reopen. |
+| E Quality inspection | DONE (minimum authorized baseline, scoped) | Additive migration `20261221250000_e_goods_receipt_quality_inspection`: `QualityInspection`/`InspectionItem` for POSTED goods receipts with QUARANTINED lines; states `PENDING`/`PASSED`/`FAILED`/`QUARANTINED`; `PASSED` approval executes `QUARANTINE_RELEASE`; `FAILED` supports `SCRAP` or inventory-side `SUPPLIER_RETURN`; SoD approver != inspector/recorder; permissions `quality.read`/`quality.inspect`/`quality.approve`; 4 API routes; 8 tests PASS. No inspection plans/sampling/CAPA/partial/reopen. |
 | F Transfer orders | DONE (targeted) | TransferOrder/Line workflow DRAFT->APPROVED->IN_TRANSIT->PARTIALLY_RECEIVED/RECEIVED/CANCELLED; atomic dispatch posting TRANSFER_OUT/IN; partial receipt with discrepancy; DB SoD (approve/dispatch != creator); additive migration 20261221200000; tests PASS. |
 | G Tenant org admin | DONE (tenant-scoped only) | Invitations/accept/revoke, role create/update/delete, role permission grant/revoke, user role assign/remove, user deactivate/reactivate, membership list; last-ORG_ADMIN protection; additive migration 20261221210000. **Platform-wide org creation BLOCKED** (no platform auth) - not implemented. |
 | H Transportation/delivery | BLOCKED | Missing business scope/fields/authority decisions. |
@@ -30,11 +31,12 @@
 | J Reporting | DONE (read-only, scoped) | 9 endpoints (`reports.read`, tenant-scoped, no protected-table writes): inventory-valuation, movement-history, low-stock, stock-by-warehouse-lot, expiring-lots, production-consumption-variance (operational BOM-vs-actual proxy, not financial), transfer-discrepancies, returns-summary, supplier-performance (minimal). Additive migration 20261221193000. |
 
 ## OpenAPI
-- `docs/api/openapi.json` regenerated from source (141 operations, 73 schemas). Generator fixed to emit `/api/v1/admin/invitations/accept` by splitting controller file. Contract test passes.
+- `docs/api/openapi.json` regenerated from source (147 operations, 76 schemas). Generator fixed earlier to emit `/api/v1/admin/invitations/accept` by splitting controller file. Contract test passes, including Slice E DTO/path/permission assertions.
 
 ## Known blockers / non-completion
-- D/E/H blocked pending business decisions.
+- H (Transportation/Delivery) blocked pending business decisions.
 - Platform-wide organization creation blocked (no platform auth).
+- D/E implemented only at authorized minimum baseline; policy extensions (inspection plans/sampling/CAPA, reopen/partial, dedicated SupplierReturn documents, broader return/manufacturing gating) not implemented.
 - Costing is weighted-average only; missing-cost fallback is explicit assumption (not product-confirmed).
 - No CI/CD, Docker, observability, backup/restore drill, load/perf tests, frontend.
 - Not production-ready.

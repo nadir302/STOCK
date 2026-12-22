@@ -28,6 +28,7 @@ import { CreateSalesShipmentDto, RecordShipmentLineDto, SalesShipmentIdDto } fro
 import { CreateCustomerReturnDto, CustomerReturnIdDto, RecordCustomerReturnLineDto } from './dto/customer-return.dto.js';
 import { CreateSupplierReturnDto, RecordSupplierReturnLineDto, SupplierReturnIdDto } from './dto/supplier-return.dto.js';
 import { ApproveReturnDispositionDto, CreateReturnDispositionDto } from './dto/return-disposition.dto.js';
+import { ApproveQualityInspectionDto, CreateQualityInspectionDto, RecordInspectionItemDto } from './dto/quality-inspection.dto.js';
 
 @Controller()
 @UseGuards(AuthGuard, PermissionsGuard)
@@ -79,4 +80,9 @@ export class SupplyChainController {
   @Post('supplier-returns/submit') @Permissions('returns.manage_supplier_return') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) submitSupplierReturn(@CurrentUser() u: RequestUser | undefined, @Body() body: SupplierReturnIdDto, @IdempotencyKey() idemKey: string) { return this.svc.submitSupplierReturn(requireUser(u), body, idemKey); }
   @Post('supplier-returns/post') @Permissions('returns.manage_supplier_return') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) postSupplierReturn(@CurrentUser() u: RequestUser | undefined, @Body() body: SupplierReturnIdDto, @IdempotencyKey() idemKey: string) { return this.svc.postSupplierReturn(requireUser(u), body, idemKey); }
   @Post('supplier-returns/reverse') @Permissions('returns.manage_supplier_return') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) reverseSupplierReturn(@CurrentUser() u: RequestUser | undefined, @Body() body: SupplierReturnIdDto, @IdempotencyKey() idemKey: string) { return this.svc.reverseSupplierReturn(requireUser(u), body, idemKey); }
+
+  @Get('quality-inspections') @Permissions('quality.read') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) async listQualityInspections(@CurrentUser() u?: RequestUser, @Query() query?: ListSupplyChainQuery) { return this.svc.listQualityInspections(requireUser(u), query ?? {}); }
+  @Post('quality-inspections') @Permissions('quality.inspect') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) createQualityInspection(@CurrentUser() u: RequestUser | undefined, @Body() body: CreateQualityInspectionDto, @IdempotencyKey() idemKey: string) { return this.svc.createQualityInspection(requireUser(u), body, idemKey); }
+  @Post('quality-inspections/items') @Permissions('quality.inspect') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) recordInspectionItem(@CurrentUser() u: RequestUser | undefined, @Body() body: RecordInspectionItemDto, @IdempotencyKey() idemKey: string) { return this.svc.recordInspectionItem(requireUser(u), body, idemKey); }
+  @Post('quality-inspections/approve') @Permissions('quality.approve') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) approveQualityInspection(@CurrentUser() u: RequestUser | undefined, @Body() body: ApproveQualityInspectionDto, @IdempotencyKey() idemKey: string) { return this.svc.approveQualityInspection(requireUser(u), body, idemKey); }
 }

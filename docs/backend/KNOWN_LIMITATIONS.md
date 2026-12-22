@@ -1,7 +1,7 @@
 # StockFlow 360 - Known Limitations & Blocked Decisions
 
-**Date:** 2026-12-21 (reconciled to final validated state)  
-**Branch:** `backend-finish` (HEAD 6056291)  
+**Date:** 2026-12-22 (reconciled through Slice E)  
+**Branch:** `backend-finish` (base HEAD c0020a2 + Slice E changes)  
 This document records limitations that are intentionally not represented as complete. It complements `MASTER_BACKEND_GAP_AUDIT.md`, `MASTER_BACKEND_COMPLETION_REPORT.md`, `SECURITY_AUDIT.md`, `IDEMPOTENCY_AUDIT.md` and `docs/backlog-deferred-tests.md`.
 
 ## 1. Implemented in current scope (not blocked)
@@ -12,7 +12,9 @@ This document records limitations that are intentionally not represented as comp
 | Tenant-scoped Organization Admin (G) | **IMPLEMENTED (tenant-scoped)** | Invitations/accept/revoke, role CRUD, role permission grant/revoke, user role assign/remove, user deactivate/reactivate, membership list; last-ORG_ADMIN protection; additive migration 20261221210000. **Platform-wide organization creation remains BLOCKED** (no platform auth model). |
 | DB-3b inventory HTTP surface (B) | **IMPLEMENTED** | Adjustments/counts/transfer-discrepancies HTTP endpoints wired with DTOs/service/controller/tests. |
 | Catalog/Warehouse mutations (C) | **IMPLEMENTED (scoped)** | Product/warehouse/location/category/unit/zone update+archive/create/list flows; SKU immutable; tracking-lock rules; cursor pagination compat (raw arrays preserved when no cursor/limit params). |
-| Runtime security matrix (A) | **IMPLEMENTED** | Runtime matrix covers 141 routes (401/403/uniform 404 cross-tenant/validation/idempotency where applicable). |
+| Customer return inspection/disposition (D) | **IMPLEMENTED (minimum baseline)** | Customer return lines only, POSTED + QUARANTINED, full-line quantity; RESTOCK -> QUARANTINE_RELEASE, SCRAP -> SCRAP, RETURN_TO_SUPPLIER -> inventory-side SUPPLIER_RETURN (no SupplierReturn document); SoD; idempotent API. Additive migration 20261221240000. |
+| Goods receipt quality inspection (E) | **IMPLEMENTED (minimum authorized baseline)** | `QualityInspection`/`InspectionItem` for POSTED goods receipts with QUARANTINED lines; PENDING/PASSED/FAILED/QUARANTINED; approval atomically posts QUARANTINE_RELEASE for PASSED, SCRAP/SUPPLIER_RETURN for FAILED dispositions, none for QUARANTINED; SoD approver != creator/recorder; permissions `quality.read`/`quality.inspect`/`quality.approve`; additive migration 20261221250000. No inspection plans/sampling/CAPA/partial/reopen; goods receipts only. |
+| Runtime security matrix (A) | **IMPLEMENTED** | Runtime matrix covers 147 routes (401/403/uniform 404 cross-tenant/validation/idempotency where applicable); `INTERNAL_ERROR count: 0`. |
 | Weighted-average costing + valuation (I) | **IMPLEMENTED (scoped)** | GRN unit cost -> ProductCost weighted average; production consumption stamped via StockMovementCost sidecar; inventory valuation report. FIFO not implemented. Missing-cost fallback is an explicit assumption (see §6). |
 | Read-only reporting (J) | **IMPLEMENTED (scoped)** | Inventory valuation/movements, receipt/issue/transfer history, production-consumption-variance (operational proxy), supplier-performance (minimal), expiring-lots. `reports.read` required. |
 
@@ -28,8 +30,8 @@ This document records limitations that are intentionally not represented as comp
 
 | Module | Current state | Decision needed before implementation | Safe alternatives considered |
 |---|---|---|---|
-| 13 Returns inspection/disposition (DB-5c) | Returns posting/reversal exists; goods post directly to `ON_HAND`/`QUARANTINED` per DB-5b semantics. | Inspection gate rules, disposition codes (restock/scrap/quarantine/supplier claim), permissions/SoD, serial/lot handling, reversal interaction (DEF-31/32). | Add a read-only inspection queue view without changing availability; not equivalent to an inspection gate. Do not invent DB-5c silently. |
-| 06 Quality | Quarantine movement/state primitive only. | Inspection plans/sampling, hold/release permissions, non-conformance/CAPA lifecycle, audit/reporting. | Quarantine/UNQUARANTINE movements exist through inventory API; no inspection module. |
+| 13 Returns inspection/disposition (DB-5c) beyond minimum baseline | Customer return disposition minimum baseline implemented (Slice D): POSTED+QUARANTINED lines, full quantity, RESTOCK/SCRAP/RETURN_TO_SUPPLIER, SoD, idempotent API. Returns posting/reversal exists; goods post directly to `ON_HAND`/`QUARANTINED` per DB-5b semantics. | Remaining: partial/cancellation/reopen policy, dedicated SupplierReturn document integration, broader return-type gating, inspection queue views/claims, reversal interaction (DEF-31/32). | Existing Slice D baseline is additive and does not auto-release quarantine; do not invent additional policies silently. |
+| 06 Quality beyond minimum baseline | Goods receipt quality inspection minimum baseline implemented (Slice E): `QualityInspection`/`InspectionItem`, PENDING/PASSED/FAILED/QUARANTINED, QUARANTINE_RELEASE/SCRAP/SUPPLIER_RETURN on approval, SoD, audit, permissions. | Inspection plans/sampling, CAPA/non-conformance lifecycle, partial-line/quantity inspection, reopen/re-inspection, return/manufacturing gating, quality reporting. | Existing baseline only; quarantine/UNQUARANTINE movements exist through inventory API; no CAPA/planning module. |
 | 11 Transportation | No schema/API/tests. | Scope (carrier/vehicle/route/waybill/tracking), cost/GL integration, permissions. | None implemented; avoid inventing schema. |
 | 12 Delivery | No delivery/dispatch module (sales shipment is not full delivery management). | Delivery notes, dispatch planning, proof-of-delivery, status model, integration with sales/transport. | Sales shipment exists as outbound execution primitive. |
 | 14 Finance/Costing (beyond I scope) | Weighted-average ProductCost + inventory valuation implemented (scoped). No full finance module. | FIFO/specific identification, COGS timing, landed costs, tax/currency, posting rules/corrections, GL integration. | Quantity/weighted-average value reporting exists; do not infer full financial accounting. |
@@ -47,7 +49,7 @@ This document records limitations that are intentionally not represented as comp
 
 ## 5. Security & operational limitations
 
-- **Runtime security matrix:** covers 141 routes (A DONE). Still not a substitute for penetration testing/fuzzing.
+- **Runtime security matrix:** covers 147 routes (A DONE). Still not a substitute for penetration testing/fuzzing.
 - **RLS not adopted (DEF-07):** tenant isolation relies on authenticated-context scoping, composite tenant FKs, DB functions/privileges; no row-level security evaluation ADR/test yet.
 - **Platform-admin boundary (DEF-02/03/05):** platform admin API not implemented; tenant-scoped admin exists.
 - **Login throttle (P0-B-THROTTLE-01):** burst protection; slower distributed guessing below threshold remains possible.
@@ -65,7 +67,7 @@ This document records limitations that are intentionally not represented as comp
 | DEF-01..05 | User/role access-management service audit tests and platform-admin auth/API tests unavailable for platform boundary (tenant-scoped admin exists). |
 | DEF-06 | Audit metadata nested JSON DB check limitation (owner direct SQL only). |
 | DEF-07 | RLS evaluation/adoption not done. |
-| DEF-08 | Request-layer tenant isolation matrix is broad (141 routes) but not a pen test. |
+| DEF-08 | Request-layer tenant isolation matrix is broad (147 routes) but not a pen test. |
 | DEF-09 | `pg` deprecation warning regression/upgrade deferred. |
 | DEF-10..12 | CI fresh deploy, migration rollback/backup restore, load/performance tests not implemented. |
 | DEF-19 | `@ts-ignore` on `@jest/globals` imports in integration specs remains due to ESM/ts-jest/tsconfig typing. |
@@ -81,9 +83,9 @@ This document records limitations that are intentionally not represented as comp
 
 ## 7. Product/policy decisions still required
 
-1. Returns inspection/disposition (DB-5c) policy.
+1. Returns inspection/disposition policy extensions beyond Slice D minimum baseline (partial/reopen/cancellation, SupplierReturn document integration, return gating breadth).
 2. Finance/costing valuation policy beyond weighted-average (FIFO/specific ID, landed cost, tax/currency, COGS timing) and confirmation of missing ProductCost fallback.
-3. Quality module rules/CAPA.
+3. Quality module extensions beyond Slice E minimum baseline (inspection plans/sampling, CAPA/non-conformance, partial/reopen, broader gating).
 4. Platform-wide org creation authorization + design.
 5. Transportation/Delivery scope.
 6. Analytics/KPI definitions and AI policy.

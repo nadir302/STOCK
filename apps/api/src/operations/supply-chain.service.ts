@@ -5,6 +5,7 @@ import { mapDbError } from '../common/db-error.js';
 import { optionalInt, optionalString, optionalUuid, requiredDecimalString, requiredString, requiredUuid } from '../common/validate.js';
 import { hashPayload } from '../common/canonical-json.js';
 import { parseCursorPagination, applyCursorPagination } from '../common/pagination.js';
+import type { ApproveQualityInspectionDto, CreateQualityInspectionDto, RecordInspectionItemDto } from './dto/quality-inspection.dto.js';
 
 
 @Injectable()
@@ -296,6 +297,73 @@ export class SupplyChainService {
     const ph = hashPayload({ dispositionId });
     try {
       const r = await this.prisma.$queryRaw<Array<{ id: string }>>`SELECT public."approve_customer_return_disposition"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'return_disposition.approve'}::text, ${idempotencyKey}::text, ${ph}::text, ${dispositionId}::uuid) AS id`;
+      return { id: r[0]?.id, idempotencyKey };
+    } catch (e) { mapDbError(e); }
+  }
+
+  // Quality inspection (Slice E)
+  async listQualityInspections(user: RequestUser, query: { cursor?: string | null; limit?: number }) {
+    const { cursor, limit } = parseCursorPagination(query);
+    const items = await this.prisma.qualityInspection.findMany({
+      where: { organizationId: user.organizationId },
+      include: { items: { orderBy: { goodsReceiptLineId: 'asc' } } },
+      orderBy: { id: 'desc' },
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: limit + 1,
+    });
+    return applyCursorPagination(items, limit, cursor, (item) => item.id);
+  }
+
+  async createQualityInspection(user: RequestUser, body: CreateQualityInspectionDto, idempotencyKey: string) {
+    const payload = {
+      goodsReceiptId: requiredUuid(body.goodsReceiptId, 'goodsReceiptId'),
+      note: optionalString(body.note, 'note', 2000) ?? null,
+    };
+    const ph = hashPayload(payload);
+    try {
+      const r = await this.prisma.$queryRaw<Array<{ id: string }>>`SELECT public."create_quality_inspection"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'quality_inspection.create'}::text, ${idempotencyKey}::text, ${ph}::text, ${payload.goodsReceiptId}::uuid, ${payload.note}::text) AS id`;
+      return { id: r[0]?.id, idempotencyKey };
+    } catch (e) { mapDbError(e); }
+  }
+
+  async recordInspectionItem(user: RequestUser, body: RecordInspectionItemDto, idempotencyKey: string) {
+    const inspectionItemId = requiredUuid(body.inspectionItemId, 'inspectionItemId');
+    const status = requiredString(body.status, 'status', 50);
+    if (status !== 'PASSED' && status !== 'FAILED' && status !== 'QUARANTINED') {
+      throw new BadRequestException({
+        error: { code: 'BAD_REQUEST', message: 'status must be PASSED, FAILED, or QUARANTINED' },
+      });
+    }
+    const dispositionKind = body.dispositionKind;
+    if (status === 'FAILED') {
+      if (dispositionKind !== 'SCRAP' && dispositionKind !== 'RETURN_TO_SUPPLIER') {
+        throw new BadRequestException({
+          error: { code: 'BAD_REQUEST', message: 'FAILED item requires dispositionKind SCRAP or RETURN_TO_SUPPLIER' },
+        });
+      }
+    } else if (dispositionKind !== undefined) {
+      throw new BadRequestException({
+        error: { code: 'BAD_REQUEST', message: 'dispositionKind is only allowed when status is FAILED' },
+      });
+    }
+    const payload = {
+      inspectionItemId,
+      status,
+      dispositionKind: status === 'FAILED' ? dispositionKind ?? null : null,
+      note: optionalString(body.note, 'note', 2000) ?? null,
+    };
+    const ph = hashPayload(payload);
+    try {
+      const r = await this.prisma.$queryRaw<Array<{ id: string }>>`SELECT public."record_inspection_item"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'quality_inspection.record_item'}::text, ${idempotencyKey}::text, ${ph}::text, ${payload.inspectionItemId}::uuid, ${payload.status}::text, ${payload.dispositionKind}::text, ${payload.note}::text) AS id`;
+      return { id: r[0]?.id, idempotencyKey };
+    } catch (e) { mapDbError(e); }
+  }
+
+  async approveQualityInspection(user: RequestUser, body: ApproveQualityInspectionDto, idempotencyKey: string) {
+    const qualityInspectionId = requiredUuid(body.qualityInspectionId, 'qualityInspectionId');
+    const ph = hashPayload({ qualityInspectionId });
+    try {
+      const r = await this.prisma.$queryRaw<Array<{ id: string }>>`SELECT public."approve_quality_inspection"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'quality_inspection.approve'}::text, ${idempotencyKey}::text, ${ph}::text, ${qualityInspectionId}::uuid) AS id`;
       return { id: r[0]?.id, idempotencyKey };
     } catch (e) { mapDbError(e); }
   }

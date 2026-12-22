@@ -119,6 +119,23 @@ describe('Phase 1B OpenAPI contract drift', () => {
     expect(s.ListSupplyChainQuery.properties.limit).toMatchObject({ type: 'integer', minimum: 1, maximum: 200 });
     expect(s.RecordShipmentLineDto.properties.serialIds).toMatchObject({ type: 'array' });
     expect(s.CreateSupplierDto.additionalProperties).toBe(false);
+    expect(s.CreateQualityInspectionDto.required).toEqual(expect.arrayContaining(['goodsReceiptId']));
+    expect(s.RecordInspectionItemDto.required).toEqual(expect.arrayContaining(['inspectionItemId', 'status']));
+    expect(s.RecordInspectionItemDto.required).not.toContain('dispositionKind');
+    expect(s.RecordInspectionItemDto.properties.status).toMatchObject({ type: 'string', enum: ['PASSED', 'FAILED', 'QUARANTINED'] });
+    expect(s.RecordInspectionItemDto.properties.dispositionKind).toMatchObject({ type: 'string', enum: ['SCRAP', 'RETURN_TO_SUPPLIER'] });
+    expect(s.ApproveQualityInspectionDto.required).toEqual(expect.arrayContaining(['qualityInspectionId']));
+
+    const createQualityInspection = spec.paths['/api/v1/quality-inspections'].post;
+    expect(createQualityInspection['x-idempotency-required']).toBe(true);
+    expect(createQualityInspection['x-required-permissions']).toEqual(['quality.inspect']);
+    expect(createQualityInspection.requestBody.content['application/json'].schema.$ref).toBe('#/components/schemas/CreateQualityInspectionDto');
+    expect(spec.paths['/api/v1/quality-inspections'].get['x-required-permissions']).toEqual(['quality.read']);
+    expect(spec.paths['/api/v1/quality-inspections/items'].post['x-required-permissions']).toEqual(['quality.inspect']);
+    const approveQualityInspection = spec.paths['/api/v1/quality-inspections/approve'].post;
+    expect(approveQualityInspection['x-required-permissions']).toEqual(['quality.approve']);
+    expect(approveQualityInspection['x-idempotency-required']).toBe(true);
+    expect(approveQualityInspection.requestBody.content['application/json'].schema.$ref).toBe('#/components/schemas/ApproveQualityInspectionDto');
 
     const createShipment = spec.paths['/api/v1/sales-shipments'].post;
     expect(createShipment['x-idempotency-required']).toBe(true);

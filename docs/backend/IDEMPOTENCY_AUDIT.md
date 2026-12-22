@@ -1,6 +1,6 @@
 # IDEMPOTENCY AUDIT (final snapshot)
 
-**Date:** 2026-12-21  | **Branch:** backend-finish
+**Date:** 2026-12-22  | **Branch:** backend-finish
 
 ## Contract
 - Mutating business endpoints require `Idempotency-Key` header (no random fallback; no body-key source).
@@ -9,13 +9,16 @@
 
 ## Coverage
 - All mutating endpoints in runtime security matrix exercise missing/invalid idempotency behavior where applicable.
-- New operations added to `IdempotencyRecord_operation_check` in same migrations as new functions (transfers, admin, costing-related GRN/post flows as applicable).
+- New operations added to `IdempotencyRecord_operation_check` in same migrations as new functions (transfers, admin, costing-related GRN/post flows as applicable, Slice D return dispositions, Slice E quality inspection).
+- Slice E operations added: `quality_inspection.create`, `quality_inspection.record_item`, `quality_inspection.approve` (constraint total 104; prior baseline preserved). Deterministic constraint/message fallback maps idempotency payload/actor mismatches and quality guards even when the PG adapter omits the constraint field.
 - Transfer dispatch uses per-line deterministic idempotency keys derived from order-level key for TRANSFER_OUT/IN legs.
 - Production posting uses deterministic per-leg/per-consumption keys inside DB function.
+- Slice E approval uses deterministic per-item leg numbers (`inventory_apply_movement` legNo) inside the approval transaction; replay returns the same inspection/item ids and does not create extra movements or audit rows.
 
 ## Evidence
-- Full integration suite PASS (51/378) including idempotency contract/property tests (`p1b-idempotency-contract`, `p1b-concurrency-idempotency`, defect regression tests).
+- Full integration suite PASS (53 suites / 818 tests) including idempotency contract/property tests (`p1b-idempotency-contract`, `p1b-concurrency-idempotency`, defect regression tests) and `e-quality-inspection.integration-spec.ts` (replay/conflict for create/record/approve, API 409 `IDEMPOTENCY_PAYLOAD_MISMATCH`).
 - `contract-api.integration-spec.ts` PASS.
+- `openapi-contract.integration-spec.ts` + `s1-security-route-audit.integration-spec.ts`: PASS (2 suites / 5 tests).
 
 ## Gaps / limits
 - No idempotency record retention/cleanup policy defined.
