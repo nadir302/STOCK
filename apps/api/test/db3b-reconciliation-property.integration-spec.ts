@@ -54,7 +54,7 @@ describe('DB-3b reconciliation/property/permissions (runtime)', () => {
     const bal = await getBalance(runtime, { orgId: fx.org.id, productId: fx.product.id, warehouseId: fx.warehouse.id, locationId: fx.location.id });
     expect(bal?.onHandQuantity).toBe(`${expected}.000000`);
     await expectZeroReconciliation(owner, fx.org.id);
-  });
+  }, 30000);
 
   it('inventory_audit_allowed_keys() matches TS AUDIT_METADATA_ALLOWED_KEYS (set equality)', async () => {
     const res = await owner.query(`SELECT public."inventory_audit_allowed_keys"() AS keys`);

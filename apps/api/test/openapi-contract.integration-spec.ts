@@ -18,6 +18,10 @@ import { ManufacturingController } from '../src/operations/manufacturing.control
 import { SupplyChainController } from '../src/operations/supply-chain.controller.js';
 import { WarehousesController } from '../src/warehouses/warehouses.controller.js';
 import { ReportsController } from '../src/reports/reports.controller.js';
+import { ForecastsController } from '../src/forecasts/forecasts.controller.js';
+import { ScanController } from '../src/scan/scan.controller.js';
+import { AssistantController } from '../src/assistant/assistant.controller.js';
+import { InvoicesController } from '../src/invoices/invoices.controller.js';
 import { TransfersController } from '../src/transfers/transfers.controller.js';
 import { AdminController } from '../src/admin/admin.controller.js';
 import { InvitationAcceptController } from '../src/admin/invitation-accept.controller.js';
@@ -31,8 +35,8 @@ describe('Phase 1B OpenAPI contract drift', () => {
     const controllers = [
       AuthController, HealthController, CatalogController, WarehousesController,
       InventoryController, ManufacturingController, SupplyChainController,
-      ReportsController, TransfersController, AdminController, InvitationAcceptController,
-      TransportationController,
+      ReportsController, ForecastsController, ScanController, AssistantController, InvoicesController, TransfersController, AdminController,
+      InvitationAcceptController, TransportationController,
     ];
     const routes: string[] = [];
     for (const ctrl of controllers) {
@@ -144,6 +148,59 @@ describe('Phase 1B OpenAPI contract drift', () => {
     expect(createShipment.parameters).toEqual(expect.arrayContaining([
       expect.objectContaining({ name: 'Idempotency-Key', in: 'header', required: true }),
     ]));
+
+    // Supplier invoice OCR (local/test-only): routes, permissions, idempotency, DTOs, pagination.
+    expect(spec.paths['/api/v1/invoices/readiness'].get['x-required-permissions']).toEqual(['invoices.read']);
+    const listInvoices = spec.paths['/api/v1/supplier-invoices'].get;
+    expect(listInvoices['x-required-permissions']).toEqual(['invoices.read']);
+    expect(listInvoices.parameters).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: 'status', in: 'query' }),
+      expect.objectContaining({ name: 'supplierId', in: 'query' }),
+      expect.objectContaining({ name: 'severity', in: 'query' }),
+      expect.objectContaining({ name: 'limit', in: 'query' }),
+      expect.objectContaining({ name: 'cursor', in: 'query' }),
+    ]));
+    expect(listInvoices.responses['200'].content['application/json'].schema.$ref).toBe('#/components/schemas/PaginatedEnvelope');
+
+    const uploadInvoice = spec.paths['/api/v1/supplier-invoices'].post;
+    expect(uploadInvoice['x-required-permissions']).toEqual(['invoices.manage']);
+    expect(uploadInvoice['x-idempotency-required']).toBe(true);
+    expect(uploadInvoice.parameters).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: 'Idempotency-Key', in: 'header', required: true }),
+    ]));
+    expect(uploadInvoice.requestBody.content['application/json'].schema.$ref).toBe('#/components/schemas/UploadSupplierInvoiceDto');
+
+    expect(spec.paths['/api/v1/supplier-invoices/:id'].get['x-required-permissions']).toEqual(['invoices.read']);
+    expect(spec.paths['/api/v1/supplier-invoices/:id/file'].get['x-required-permissions']).toEqual(['invoices.read']);
+
+    for (const [p, perm] of [
+      ['/api/v1/supplier-invoices/:id/extract', 'invoices.manage'],
+      ['/api/v1/supplier-invoices/:id/update', 'invoices.manage'],
+      ['/api/v1/supplier-invoices/:id/match', 'invoices.manage'],
+      ['/api/v1/supplier-invoices/:id/validate', 'invoices.validate'],
+      ['/api/v1/supplier-invoices/:id/reject', 'invoices.validate'],
+    ] as const) {
+      const op = spec.paths[p].post;
+      expect(op['x-required-permissions']).toEqual([perm]);
+      expect(op['x-idempotency-required']).toBe(true);
+      expect(op.parameters).toEqual(expect.arrayContaining([
+        expect.objectContaining({ name: 'Idempotency-Key', in: 'header', required: true }),
+      ]));
+    }
+    expect(spec.paths['/api/v1/supplier-invoices/:id/extract'].post.requestBody.content['application/json'].schema.$ref).toBe('#/components/schemas/ExtractSupplierInvoiceDto');
+    expect(spec.paths['/api/v1/supplier-invoices/:id/update'].post.requestBody.content['application/json'].schema.$ref).toBe('#/components/schemas/UpdateSupplierInvoiceDto');
+    expect(spec.paths['/api/v1/supplier-invoices/:id/match'].post.requestBody.content['application/json'].schema.$ref).toBe('#/components/schemas/MatchSupplierInvoiceDto');
+    expect(spec.paths['/api/v1/supplier-invoices/:id/validate'].post.requestBody.content['application/json'].schema.$ref).toBe('#/components/schemas/ValidateSupplierInvoiceDto');
+    expect(spec.paths['/api/v1/supplier-invoices/:id/reject'].post.requestBody.content['application/json'].schema.$ref).toBe('#/components/schemas/RejectSupplierInvoiceDto');
+
+    expect(s.UploadSupplierInvoiceDto.additionalProperties).toBe(false);
+    expect(s.UploadSupplierInvoiceDto.properties.supplierId).toMatchObject({ type: 'string', format: 'uuid' });
+    expect(s.UploadSupplierInvoiceDto.properties.purchaseOrderId).toMatchObject({ type: 'string', format: 'uuid' });
+    expect(s.RejectSupplierInvoiceDto.required).toEqual(['reason']);
+    expect(s.RejectSupplierInvoiceDto.additionalProperties).toBe(false);
+    expect(s.ValidateSupplierInvoiceDto.additionalProperties).toBe(false);
+    expect(s.InvoiceLineCorrectionDto.required).toEqual(expect.arrayContaining(['lineNo', 'quantity', 'unitPrice', 'lineTotal']));
+    expect(s.UpdateSupplierInvoiceDto.properties.lines).toMatchObject({ type: 'array' });
     expect(createShipment.security).toEqual([{ bearerAuth: [] }]);
     expect(createShipment.requestBody.content['application/json'].schema.$ref).toBe('#/components/schemas/CreateSalesShipmentDto');
 

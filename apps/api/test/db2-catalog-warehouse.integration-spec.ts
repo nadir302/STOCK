@@ -81,8 +81,8 @@ describe('DB-2 catalog and warehouse schema and integrity (integration)', () => 
     ]) {
       expect(catalog).toContain(code);
     }
-    // DB-3b adds inventory.adjust/approve_adjustment/count; DB-4 purchasing.*; DB-5a sales.*; DB-5b returns.*; DB-6 manufacturing.*; J adds reports.read; E adds quality.read/inspect/approve; H adds transportation.*.
-    expect(catalog).toHaveLength(47);
+    // DB-3b adds inventory.adjust/approve_adjustment/count; DB-4 purchasing.*; DB-5a sales.*; DB-5b returns.*; DB-6 manufacturing.*; J adds reports.read; E adds quality.read/inspect/approve; H adds transportation.*; Phase 3 adds invoices.read/manage/validate.
+    expect(catalog).toHaveLength(50);
     expect(catalog).toEqual(expect.arrayContaining(['quality.read', 'quality.inspect', 'quality.approve', 'transportation.read', 'transportation.manage_fleet', 'transportation.manage_shipment', 'transportation.confirm_delivery']));
 
     const org = await createOrganization(runtime);

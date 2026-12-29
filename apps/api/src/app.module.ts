@@ -10,9 +10,13 @@ import { ManufacturingModule } from './operations/manufacturing.module.js';
 import { SupplyChainModule } from './operations/supply-chain.module.js';
 import { WarehousesModule } from './warehouses/warehouses.module.js';
 import { ReportsModule } from './reports/reports.module.js';
+import { ForecastsModule } from './forecasts/forecasts.module.js';
 import { TransfersModule } from './transfers/transfers.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { TransportationModule } from './transportation/transportation.module.js';
+import { ScanModule } from './scan/scan.module.js';
+import { AssistantModule } from './assistant/assistant.module.js';
+import { InvoicesModule } from './invoices/invoices.module.js';
 
 @Module({
   imports: [
@@ -27,9 +31,13 @@ import { TransportationModule } from './transportation/transportation.module.js'
     ManufacturingModule,
     SupplyChainModule,
     ReportsModule,
+    ForecastsModule,
     TransfersModule,
     AdminModule,
     TransportationModule,
+    ScanModule,
+    AssistantModule,
+    InvoicesModule,
   ],
 })
 export class AppModule {}

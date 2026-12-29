@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Package, Warehouse, ArrowLeftRight, ShoppingCart, Factory, ShieldCheck, Truck, BarChart3, Users, ScrollText, Sparkles, Menu, X, LogOut, Sun, Moon } from 'lucide-react';
+import { LayoutDashboard, Package, Warehouse, ArrowLeftRight, ShoppingCart, Factory, ShieldCheck, Truck, BarChart3, Users, ScrollText, Sparkles, Menu, X, LogOut, Sun, Moon, QrCode } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { useTheme } from '../lib/theme';
@@ -21,7 +21,10 @@ const NAV: NavItem[] = [
   { to: '/manufacturing', label: 'Manufacturing', icon: Factory, perm: 'manufacturing.read' },
   { to: '/quality', label: 'Quality & Returns', icon: ShieldCheck, anyPerm: ['quality.read', 'sales.read'] },
   { to: '/transfers', label: 'Transfers', icon: ArrowLeftRight, anyPerm: ['inventory.read', 'inventory.create_movement'] },
-  { to: '/ai', label: 'AI Intelligence', icon: Sparkles, section: 'INTELLIGENCE' },
+  { to: '/ai', label: 'AI Intelligence', icon: Sparkles, section: 'INTELLIGENCE', perm: 'reports.read' },
+  { to: '/scan', label: 'Scan / Lookup', icon: QrCode, anyPerm: ['products.read', 'warehouses.read'] },
+  { to: '/assistant', label: 'AI Assistant', icon: Sparkles, perm: 'reports.read' },
+  { to: '/invoices', label: 'Invoice Intelligence', icon: ScrollText, perm: 'invoices.read' },
   { to: '/reports', label: 'Reports', icon: BarChart3, section: 'ADMINISTRATION', perm: 'reports.read' },
   { to: '/admin/users', label: 'Users & Access', icon: Users, anyPerm: ['admin.read_users', 'admin.read_roles'] },
   { to: '/admin/audit', label: 'Audit History', icon: ScrollText, perm: 'admin.read_audit_logs' },

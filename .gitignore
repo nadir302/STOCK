@@ -24,3 +24,10 @@ pnpm-debug.log*
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Playwright e2e auth fixtures (secrets)
+apps/web/e2e/.auth/
+
+# Locally uploaded invoice documents (never committed; outside public root)
+apps/api/storage/
+

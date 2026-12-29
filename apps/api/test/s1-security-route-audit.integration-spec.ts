@@ -19,6 +19,10 @@ import { ManufacturingController } from '../src/operations/manufacturing.control
 import { SupplyChainController } from '../src/operations/supply-chain.controller.js';
 import { WarehousesController } from '../src/warehouses/warehouses.controller.js';
 import { TransportationController } from '../src/transportation/transportation.controller.js';
+import { ForecastsController } from '../src/forecasts/forecasts.controller.js';
+import { ScanController } from '../src/scan/scan.controller.js';
+import { AssistantController } from '../src/assistant/assistant.controller.js';
+import { InvoicesController } from '../src/invoices/invoices.controller.js';
 import { createOwnerPool } from './helpers/db.js';
 import type { Pool } from 'pg';
 
@@ -28,10 +32,12 @@ describe('Phase 1D route security metadata audit', () => {
   const controllers = [
     AuthController, HealthController, CatalogController, WarehousesController,
     InventoryController, ManufacturingController, SupplyChainController,
-    TransportationController,
+    TransportationController, ForecastsController, ScanController, AssistantController, InvoicesController,
   ];
   const publicRoutes = new Set(['GET /api/v1/health', 'POST /api/v1/auth/login']);
   const selfRoutes = new Set(['GET /api/v1/auth/me', 'POST /api/v1/auth/logout']);
+  // Scan resolve enforces entity-specific read permissions in service (product/warehouse scope depends on target type).
+  const servicePermissionRoutes = new Set(['POST /api/v1/scan/resolve']);
   let owner: Pool;
 
   beforeAll(() => { owner = createOwnerPool(); });
@@ -80,6 +86,10 @@ describe('Phase 1D route security metadata audit', () => {
       if (publicRoutes.has(route.key)) continue;
       if (!route.guards.includes(AuthGuard)) missingGuards.push(route.key);
       if (selfRoutes.has(route.key)) continue;
+      if (servicePermissionRoutes.has(route.key)) {
+        // Must still be authenticated; service checks entity-specific read permission.
+        continue;
+      }
       if (!route.guards.includes(PermissionsGuard)) missingGuards.push(route.key);
       if (route.permissions.length === 0) missingPermissions.push(route.key);
       for (const p of route.permissions) {
@@ -98,6 +108,6 @@ describe('Phase 1D route security metadata audit', () => {
     const self = routes
       .filter((r) => !publicRoutes.has(r.key) && r.permissions.length === 0)
       .map((r) => r.key);
-    expect(self.sort()).toEqual([...selfRoutes].sort());
+    expect(self.sort()).toEqual([...selfRoutes, ...servicePermissionRoutes].sort());
   });
 });

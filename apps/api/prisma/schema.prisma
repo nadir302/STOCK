@@ -1891,3 +1891,234 @@ model ShipmentEvent {
   @@unique([organizationId, id])
   @@index([organizationId, shipmentId, occurredAt])
 }
+
+
+model ForecastRun {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @db.Uuid
+  productId      String   @db.Uuid
+  warehouseId    String   @db.Uuid
+  horizonDays    Int
+  method         String   @db.Text
+  status         String   @db.Text
+  label          String   @db.Text
+  isSynthetic    Boolean  @default(false)
+  demandDefinition String @db.Text
+  params         Json?    @db.JsonB
+  generatedAt    DateTime @default(now()) @db.Timestamptz(6)
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+  points         ForecastPoint[]
+
+  @@index([organizationId, productId, warehouseId, generatedAt])
+  @@index([organizationId, generatedAt])
+}
+
+model ForecastPoint {
+  id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  forecastRunId String     @db.Uuid
+  forecastDate DateTime    @db.Date
+  predictedQty Decimal     @db.Decimal(18, 6)
+  createdAt    DateTime    @default(now()) @db.Timestamptz(6)
+  run          ForecastRun @relation(fields: [forecastRunId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([forecastRunId, forecastDate])
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3: Supplier invoice intelligence (local/test only)
+// ---------------------------------------------------------------------------
+
+enum InvoiceStatus {
+  DRAFT
+  EXTRACTION_PENDING
+  NEEDS_REVIEW
+  VALIDATED
+  REJECTED
+}
+
+enum InvoiceExtractionStatus {
+  NOT_STARTED
+  RUNNING
+  SUCCEEDED
+  PARTIAL
+  FAILED
+}
+
+enum InvoiceFindingSeverity {
+  INFO
+  WARNING
+  BLOCKER
+}
+
+model SupplierInvoice {
+  id                       String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId           String                 @db.Uuid
+  supplierId               String?                @db.Uuid
+  supplierNameRaw          String?                @db.Text
+  supplierNameNormalized   String?                @db.Text
+  invoiceNumber            String?                @db.Text
+  normalizedInvoiceNumber  String?                @db.Text
+  invoiceDate              DateTime?              @db.Date
+  dueDate                  DateTime?              @db.Date
+  currencyCode             String?                @db.Char(3)
+  poReference              String?                @db.Text
+  subtotal                 Decimal?               @db.Decimal(18, 6)
+  taxTotal                 Decimal?               @db.Decimal(18, 6)
+  total                    Decimal?               @db.Decimal(18, 6)
+  status                   InvoiceStatus          @default(DRAFT)
+  extractionStatus         InvoiceExtractionStatus @default(NOT_STARTED)
+  matchingStatus           String                 @default("NOT_RUN") @db.Text
+  fileStorageKey           String                 @db.Text
+  originalFilename         String                 @db.Text
+  fileSha256               String                 @db.Char(64)
+  mimeType                 String                 @db.Text
+  fileSizeBytes            BigInt
+  pageCount                Int?
+  uploadedByUserId         String                 @db.Uuid
+  validatedByUserId        String?                @db.Uuid
+  validatedAt              DateTime?              @db.Timestamptz(6)
+  rejectedByUserId         String?                @db.Uuid
+  rejectedAt               DateTime?              @db.Timestamptz(6)
+  rejectionReason          String?                @db.Text
+  purchaseOrderId          String?                @db.Uuid
+  overrideReason           String?                @db.Text
+  correctionHistory        Json                   @default("[]") @db.JsonB
+  createdAt                DateTime               @default(now()) @db.Timestamptz(6)
+  updatedAt                DateTime               @default(now()) @updatedAt @db.Timestamptz(6)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, status])
+  @@index([organizationId, supplierId, normalizedInvoiceNumber])
+  @@index([organizationId, fileSha256])
+  @@index([organizationId, invoiceDate])
+  @@index([organizationId, purchaseOrderId])
+}
+
+model SupplierInvoiceLine {
+  id                        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId            String   @db.Uuid
+  invoiceId                 String   @db.Uuid
+  lineNo                    Int
+  productId                 String?  @db.Uuid
+  extractedProductReference String?  @db.Text
+  description               String   @default("") @db.Text
+  quantity                  Decimal  @db.Decimal(18, 6)
+  unitText                  String?  @db.Text
+  baseUnitId                String?  @db.Uuid
+  unitPrice                 Decimal  @db.Decimal(18, 6)
+  discountAmount            Decimal  @default(0) @db.Decimal(18, 6)
+  taxRate                   Decimal? @db.Decimal(9, 4)
+  taxAmount                 Decimal? @db.Decimal(18, 6)
+  lineTotal                 Decimal  @db.Decimal(18, 6)
+  matchStatus               String?  @db.Text
+  matchNotes                String?  @db.Text
+  createdAt                 DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt                 DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, invoiceId, lineNo])
+  @@index([organizationId, invoiceId])
+  @@index([organizationId, productId])
+}
+
+model InvoiceExtraction {
+  id               String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String                   @db.Uuid
+  invoiceId        String                   @db.Uuid
+  attemptNo        Int
+  status           InvoiceExtractionStatus
+  extractorVersion String                   @db.Text
+  ocrEngine        String?                  @db.Text
+  ollamaModel      String?                  @db.Text
+  extractedData    Json                     @default("{}") @db.JsonB
+  fieldEvidence    Json                     @default("{}") @db.JsonB
+  warnings         Json                     @default("[]") @db.JsonB
+  rawText          String?                  @db.Text
+  errorCode        String?                  @db.Text
+  startedAt        DateTime                 @default(now()) @db.Timestamptz(6)
+  completedAt      DateTime?                @db.Timestamptz(6)
+  createdAt        DateTime                 @default(now()) @db.Timestamptz(6)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, invoiceId, attemptNo])
+  @@index([organizationId, invoiceId, createdAt])
+}
+
+model InvoiceMatchRun {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String    @db.Uuid
+  invoiceId       String    @db.Uuid
+  purchaseOrderId String?   @db.Uuid
+  rulesVersion    String    @db.Text
+  createdByUserId String?   @db.Uuid
+  summary         Json      @default("{}") @db.JsonB
+  createdAt       DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, invoiceId, createdAt])
+  @@index([organizationId, purchaseOrderId])
+}
+
+model InvoiceMatchFinding {
+  id              String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String                 @db.Uuid
+  invoiceId       String                 @db.Uuid
+  matchRunId      String                 @db.Uuid
+  severity        InvoiceFindingSeverity
+  code            String                 @db.Text
+  message         String                 @db.Text
+  field           String?                @db.Text
+  expectedValue   String?                @db.Text
+  observedValue   String?                @db.Text
+  tolerance       String?                @db.Text
+  evidence        Json?                  @db.JsonB
+  createdAt       DateTime               @default(now()) @db.Timestamptz(6)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, invoiceId, severity])
+  @@index([organizationId, code])
+  @@index([organizationId, matchRunId])
+}
+
+
+model InvoiceRagDocument {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String   @db.Uuid
+  invoiceId        String   @db.Uuid
+  sourceHash       String   @db.Char(64)
+  sourceVersion    String   @db.Text
+  embeddingModel   String   @db.Text
+  embeddingDims    Int
+  status           String   @default("INDEXED") @db.Text
+  chunkCount       Int      @default(0)
+  lastIndexedAt    DateTime @default(now()) @db.Timestamptz(6)
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, invoiceId])
+  @@index([organizationId, status])
+}
+
+model InvoiceRagChunk {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String   @db.Uuid
+  documentId       String   @db.Uuid
+  invoiceId        String   @db.Uuid
+  chunkIndex       Int
+  sourceType       String   @db.Text
+  sourceField      String?  @db.Text
+  pageNumber       Int?
+  content          String   @db.Text
+  contentHash      String   @db.Char(64)
+  embeddingModel   String   @db.Text
+  embeddingDims    Int
+  embedding        Json     @db.JsonB
+  metadata         Json     @default("{}") @db.JsonB
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, documentId, chunkIndex])
+  @@index([organizationId, invoiceId])
+  @@index([organizationId, documentId])
+}

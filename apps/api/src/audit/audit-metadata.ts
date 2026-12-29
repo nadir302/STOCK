@@ -76,6 +76,14 @@ export const AUDIT_METADATA_ALLOWED_KEYS = [
   'deliveredAt',
   'eventType',
   'proofReference',
+  'invoiceId',
+  'invoiceLineId',
+  'invoiceMatchRunId',
+  'extractionAttemptNo',
+  'findingCodes',
+  'fileSha256',
+  'overrideReason',
+  'fieldChanges',
 ] as const;
 
 export type AuditMetadataKey = (typeof AUDIT_METADATA_ALLOWED_KEYS)[number];

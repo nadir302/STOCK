@@ -9,9 +9,13 @@ import { InventoryPage } from '../pages/InventoryPage';
 import { WarehousesPage } from '../pages/WarehousesPage';
 import { MovementsPage } from '../pages/MovementsPage';
 import { ReportsPage } from '../pages/ReportsPage';
+import { IntelligencePage } from '../pages/IntelligencePage';
+import { ScanPage } from '../pages/ScanPage';
+import { AssistantPage } from '../pages/AssistantPage';
+import { InvoicesPage } from '../pages/InvoicesPage';
+import { InvoiceDetailPage } from '../pages/InvoiceDetailPage';
 import { AdminUsersPage } from '../pages/AdminUsersPage';
 import { AuditPage } from '../pages/AuditPage';
-import { ModulePage } from '../pages/ModulePage';
 import { ProcurementPage } from '../pages/ProcurementPage';
 import { ManufacturingPage } from '../pages/ManufacturingPage';
 import { QualityReturnsPage } from '../pages/QualityReturnsPage';
@@ -63,7 +67,11 @@ export function App() {
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/admin/users" element={<AdminUsersPage />} />
         <Route path="/admin/audit" element={<AuditPage />} />
-        <Route path="/ai" element={<ModulePage title="AI Intelligence Center" subtitle="Planned capability — not operational." icon="sparkles" planned />} />
+        <Route path="/ai" element={<IntelligencePage />} />
+        <Route path="/scan" element={<ScanPage />} />
+        <Route path="/assistant" element={<AssistantPage />} />
+        <Route path="/invoices" element={<InvoicesPage />} />
+        <Route path="/invoices/:id" element={<InvoiceDetailPage />} />
         {import.meta.env.DEV ? <Route path="/design" element={<DesignPage />} /> : null}
       </Route>
       <Route path="*" element={<NotFoundPage />} />

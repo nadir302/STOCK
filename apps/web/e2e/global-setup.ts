@@ -25,6 +25,13 @@ export default async function globalSetup() {
     encoding: 'utf8',
     env: { ...process.env },
   });
+  // Recreate the labelled synthetic demo org + its login fixtures for /ai and /assistant E2E.
+  execFileSync(process.execPath, ['scripts/seed-forecast-demo.mjs'], {
+    cwd: apiRoot,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    encoding: 'utf8',
+    env: { ...process.env },
+  });
 
   if (!fs.existsSync(fixturesPath)) {
     throw new Error(`E2E fixtures were not created at ${fixturesPath}`);

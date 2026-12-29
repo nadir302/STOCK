@@ -104,10 +104,48 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
   return body as T;
 }
 
+async function apiFormRequest<T>(path: string, form: FormData, idempotencyKey?: string): Promise<T> {
+  const token = getStoredToken();
+  const headers: Record<string, string> = {};
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  headers['Idempotency-Key'] = idempotencyKey ?? makeIdempotencyKey();
+  // Intentionally do NOT set Content-Type for FormData.
+  let res: Response;
+  try {
+    res = await fetch(path, { method: 'POST', headers, body: form });
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR', 'Unable to reach the server. Check your connection and try again.');
+  }
+  const body = await parseBody(res);
+  if (!res.ok) {
+    if (res.status === 401) clearSession();
+    const err = (body as ApiErrorBody | undefined)?.error;
+    throw new ApiError(res.status, err?.code ?? 'UNKNOWN_ERROR', err?.message ?? `Request failed (${res.status})`, err?.details, err?.requestId);
+  }
+  return body as T;
+}
+
+export async function fetchAuthedBlob(path: string): Promise<{ blob: Blob; contentType: string | null; filename: string | null }> {
+  const token = getStoredToken();
+  const headers: Record<string, string> = {};
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const res = await fetch(path, { headers });
+  if (!res.ok) {
+    const body = await parseBody(res);
+    if (res.status === 401) clearSession();
+    const err = (body as ApiErrorBody | undefined)?.error;
+    throw new ApiError(res.status, err?.code ?? 'UNKNOWN_ERROR', err?.message ?? `Request failed (${res.status})`, err?.details, err?.requestId);
+  }
+  const disposition = res.headers.get('content-disposition') ?? '';
+  const match = disposition.match(/filename="([^"]+)"/);
+  return { blob: await res.blob(), contentType: res.headers.get('content-type'), filename: match?.[1] ?? null };
+}
+
 export const api = {
   get: <T>(path: string, signal?: AbortSignal) => apiRequest<T>(path, { method: 'GET', signal }),
   post: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: 'POST', body }),
   put: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: 'PUT', body }),
   patch: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: 'PATCH', body }),
   del: <T>(path: string) => apiRequest<T>(path, { method: 'DELETE' }),
+  postForm: <T>(path: string, form: FormData, idempotencyKey?: string) => apiFormRequest<T>(path, form, idempotencyKey),
 };

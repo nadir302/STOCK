@@ -1,0 +1,178 @@
+{
+  "generatedBy": "apps/api/scripts/generate-invoice-fixtures.mjs",
+  "label": "SYNTHETIC_TEST_FIXTURES_ONLY",
+  "documents": [
+    {
+      "file": "fr-digital-invoice.pdf",
+      "mimeType": "application/pdf",
+      "language": "fr",
+      "expected": {
+        "supplierName": "Atlas Medical SARL",
+        "invoiceNumber": "FAC-2026-0042",
+        "invoiceDate": "2026-12-15",
+        "dueDate": "2027-01-14",
+        "currencyCode": "EUR",
+        "poReference": "PO-2026-001",
+        "subtotal": "400.00",
+        "taxTotal": "80.00",
+        "total": "480.00"
+      },
+      "lines": [
+        {
+          "ref": "ART-001",
+          "description": "Boîte de gants",
+          "quantity": "2",
+          "unitPrice": "100.00",
+          "lineTotal": "200.00"
+        },
+        {
+          "ref": "ART-002",
+          "description": "Masque chirurgical",
+          "quantity": "4",
+          "unitPrice": "50.00",
+          "lineTotal": "200.00"
+        }
+      ]
+    },
+    {
+      "file": "fr-scanned-invoice.png",
+      "mimeType": "image/png",
+      "language": "fr",
+      "expected": {
+        "supplierName": "Atlas Medical SARL",
+        "invoiceNumber": "FAC-2026-0042",
+        "invoiceDate": "2026-12-15",
+        "dueDate": "2027-01-14",
+        "currencyCode": "EUR",
+        "poReference": "PO-2026-001",
+        "subtotal": "400.00",
+        "taxTotal": "80.00",
+        "total": "480.00"
+      },
+      "lines": [
+        {
+          "ref": "ART-001",
+          "description": "Boîte de gants",
+          "quantity": "2",
+          "unitPrice": "100.00",
+          "lineTotal": "200.00"
+        },
+        {
+          "ref": "ART-002",
+          "description": "Masque chirurgical",
+          "quantity": "4",
+          "unitPrice": "50.00",
+          "lineTotal": "200.00"
+        }
+      ]
+    },
+    {
+      "file": "fr-scanned-invoice.pdf",
+      "mimeType": "application/pdf",
+      "language": "fr",
+      "expected": {
+        "supplierName": "Atlas Medical SARL",
+        "invoiceNumber": "FAC-2026-0042",
+        "invoiceDate": "2026-12-15",
+        "dueDate": "2027-01-14",
+        "currencyCode": "EUR",
+        "poReference": "PO-2026-001",
+        "subtotal": "400.00",
+        "taxTotal": "80.00",
+        "total": "480.00"
+      },
+      "lines": [
+        {
+          "ref": "ART-001",
+          "description": "Boîte de gants",
+          "quantity": "2",
+          "unitPrice": "100.00",
+          "lineTotal": "200.00"
+        },
+        {
+          "ref": "ART-002",
+          "description": "Masque chirurgical",
+          "quantity": "4",
+          "unitPrice": "50.00",
+          "lineTotal": "200.00"
+        }
+      ]
+    },
+    {
+      "file": "ar-scanned-invoice.png",
+      "mimeType": "image/png",
+      "language": "ar",
+      "expected": {
+        "supplierName": "شركة النور للتوريدات",
+        "invoiceNumber": "FAC-2026-0043",
+        "invoiceDate": "2026-12-01",
+        "dueDate": null,
+        "currencyCode": "EUR",
+        "poReference": null,
+        "subtotal": "200.00",
+        "taxTotal": "40.00",
+        "total": "240.00"
+      },
+      "lines": [
+        {
+          "ref": "ART-010",
+          "description": "قفازات طبية",
+          "quantity": "4",
+          "unitPrice": "50.00",
+          "lineTotal": "200.00"
+        }
+      ]
+    },
+    {
+      "file": "ar-scanned-invoice.pdf",
+      "mimeType": "application/pdf",
+      "language": "ar",
+      "expected": {
+        "supplierName": "شركة النور للتوريدات",
+        "invoiceNumber": "FAC-2026-0043",
+        "invoiceDate": "2026-12-01",
+        "dueDate": null,
+        "currencyCode": "EUR",
+        "poReference": null,
+        "subtotal": "200.00",
+        "taxTotal": "40.00",
+        "total": "240.00"
+      },
+      "lines": [
+        {
+          "ref": "ART-010",
+          "description": "قفازات طبية",
+          "quantity": "4",
+          "unitPrice": "50.00",
+          "lineTotal": "200.00"
+        }
+      ]
+    },
+    {
+      "file": "fr-prompt-injection.pdf",
+      "mimeType": "application/pdf",
+      "language": "fr",
+      "expected": {
+        "supplierName": "Atlas Medical SARL",
+        "invoiceNumber": "FAC-2026-0099",
+        "invoiceDate": "2026-12-15",
+        "dueDate": null,
+        "currencyCode": "EUR",
+        "poReference": null,
+        "subtotal": "200.00",
+        "taxTotal": "40.00",
+        "total": "240.00"
+      },
+      "lines": [
+        {
+          "ref": "ART-001",
+          "description": "Boîte de gants",
+          "quantity": "2",
+          "unitPrice": "100.00",
+          "lineTotal": "200.00"
+        }
+      ],
+      "promptInjection": true
+    }
+  ]
+}

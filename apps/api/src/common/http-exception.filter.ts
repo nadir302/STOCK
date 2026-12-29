@@ -50,8 +50,14 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       return res.status(err.status).json(envelope(err.code, err.message, requestId, err.details));
     }
 
+    // Multer raises its own error class (not always wrapped by Nest) for
+    // upload limit violations; never let these become a 500.
+    const multerCode = typeof (err as any)?.code === 'string' ? String((err as any).code) : '';
     if (err instanceof HttpException) {
       const status = err.getStatus();
+      if (status === HttpStatus.PAYLOAD_TOO_LARGE) {
+        return res.status(HttpStatus.BAD_REQUEST).json(envelope('VALIDATION_FAILED', 'Uploaded file exceeds the 10 MB limit', requestId, { field: 'file' }));
+      }
       const body = err.getResponse() as any;
       if (status === HttpStatus.BAD_REQUEST) {
         const details = Array.isArray(body?.message) ? { issues: body.message } : undefined;
@@ -85,6 +91,14 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       }
       const msg = typeof body?.message === 'string' ? body.message : 'Request failed';
       return res.status(status).json(envelope('BAD_REQUEST', msg, requestId));
+    }
+
+    if (multerCode.startsWith('LIMIT_')) {
+      const message =
+        multerCode === 'LIMIT_FILE_SIZE'
+          ? 'Uploaded file exceeds the 10 MB limit'
+          : 'Invalid file upload';
+      return res.status(HttpStatus.BAD_REQUEST).json(envelope('VALIDATION_FAILED', message, requestId, { field: 'file' }));
     }
 
     this.logger.error(`[${requestId ?? '-'}] unhandled exception`, err instanceof Error ? err.stack : undefined);
