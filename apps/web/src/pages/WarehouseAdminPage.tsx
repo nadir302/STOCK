@@ -13,13 +13,15 @@ export function WarehouseAdminPage() {
   const [err, setErr] = useState<string | null>(null);
   const ok = (m: string) => { setMsg(m); setErr(null); }; const bad = (e: unknown) => { setErr(em(e)); setMsg(null); };
   const whQ = useQuery({ queryKey: ['warehouses'], queryFn: () => api.get<any[]>('/api/v1/warehouses'), enabled: hasPermission('warehouses.read') });
-  const locQ = useQuery({ queryKey: ['locations'], queryFn: () => api.get<any[]>('/api/v1/locations'), enabled: hasPermission('warehouses.read') });
-  const zoneQ = useQuery({ queryKey: ['zones'], queryFn: () => api.get<any[]>('/api/v1/warehouse-zones'), enabled: hasPermission('warehouses.read') });
   const rows = (q: any) => Array.isArray(q.data) ? q.data : (q.data?.items || []);
 
   const [wh, setWh] = useState({ code: '', name: '' });
   const [zone, setZone] = useState({ warehouseId: '', code: '', name: '' });
   const [loc, setLoc] = useState({ warehouseId: '', zoneId: '', code: '', name: '' });
+  const [filterWarehouseId, setFilterWarehouseId] = useState('');
+  const effectiveFilterWarehouseId = filterWarehouseId || zone.warehouseId || loc.warehouseId || (rows(whQ)[0]?.id ?? '');
+  const locQ = useQuery({ queryKey: ['locations', effectiveFilterWarehouseId], queryFn: () => api.get<any[]>(`/api/v1/locations?warehouseId=${encodeURIComponent(effectiveFilterWarehouseId)}`), enabled: hasPermission('warehouses.read') && !!effectiveFilterWarehouseId });
+  const zoneQ = useQuery({ queryKey: ['zones', effectiveFilterWarehouseId], queryFn: () => api.get<any[]>(`/api/v1/warehouse-zones?warehouseId=${encodeURIComponent(effectiveFilterWarehouseId)}`), enabled: hasPermission('warehouses.read') && !!effectiveFilterWarehouseId });
   const [editWhId, setEditWhId] = useState(''); const [editWh, setEditWh] = useState({ code:'', name:'', status:'ACTIVE' });
   const [editZoneId, setEditZoneId] = useState(''); const [editZone, setEditZone] = useState({ code:'', name:'' });
   const [editLocId, setEditLocId] = useState(''); const [editLoc, setEditLoc] = useState({ code:'', name:'', status:'ACTIVE' });
@@ -56,7 +58,7 @@ export function WarehouseAdminPage() {
           </div>}
           {hasPermission('warehouses.manage') && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12, marginTop: 12 }}>
             <LookupSelect label="Warehouse (for location)" required value={loc.warehouseId} onChange={v => setLoc({ ...loc, warehouseId: v })} path="/api/v1/warehouses" getOption={(w: any) => ({ value: w.id, label: w.code, hint: w.name })} />
-            <LookupSelect label="Zone (optional)" value={loc.zoneId} onChange={v => setLoc({ ...loc, zoneId: v })} path="/api/v1/warehouse-zones" getOption={(z: any) => ({ value: z.id, label: z.code, hint: z.name })} />
+            <LookupSelect label="Zone (optional)" value={loc.zoneId} onChange={v => setLoc({ ...loc, zoneId: v })} path={loc.warehouseId ? `/api/v1/warehouse-zones?warehouseId=${encodeURIComponent(loc.warehouseId)}` : '/api/v1/warehouse-zones'} enabled={!!loc.warehouseId} getOption={(z: any) => ({ value: z.id, label: z.code, hint: z.name })} />
             <label className="field"><span className="field-label">Location code</span><input className="input" value={loc.code} onChange={e => setLoc({ ...loc, code: e.target.value })} /></label>
             <label className="field"><span className="field-label">Location name</span><input className="input" value={loc.name} onChange={e => setLoc({ ...loc, name: e.target.value })} /></label>
             <div style={{ display: 'flex', alignItems: 'end' }}><button className="btn btn-secondary" disabled={mLoc.isPending || !loc.warehouseId || !loc.code || !loc.name} onClick={() => mLoc.mutate()}>Create location</button></div>
@@ -86,6 +88,9 @@ export function WarehouseAdminPage() {
         </div>}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(320px,1fr))', gap: 16 }}>
           <div className="card"><div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', fontWeight: 600 }}>Warehouses</div><div className="table-wrap"><table className="table"><thead><tr><th>Code</th><th>Name</th><th>Status</th></tr></thead><tbody>{rows(whQ).map((w:any)=><tr key={w.id}><td className="mono">{w.code}</td><td>{w.name}</td><td><span className={"badge "+(w.status==='ACTIVE'?'badge-green':'badge-neutral')}>{w.status||'—'}</span></td></tr>)}{rows(whQ).length===0&&<tr><td colSpan={3}><div className="empty-state"><div className="empty-state-title">No warehouses</div></div></td></tr>}</tbody></table></div></div>
+          <div className="card card-pad" style={{ maxWidth: 420 }}>
+            <LookupSelect label="View zones/locations for warehouse" value={effectiveFilterWarehouseId} onChange={v => setFilterWarehouseId(v)} path="/api/v1/warehouses" getOption={(w: any) => ({ value: w.id, label: w.code, hint: w.name })} />
+          </div>
           <div className="card"><div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', fontWeight: 600 }}>Zones</div><div className="table-wrap"><table className="table"><thead><tr><th>Code</th><th>Name</th><th>Warehouse</th></tr></thead><tbody>{rows(zoneQ).map((z:any)=><tr key={z.id}><td className="mono">{z.code}</td><td>{z.name}</td><td className="mono muted">{z.warehouseId}</td></tr>)}{rows(zoneQ).length===0&&<tr><td colSpan={3}><div className="empty-state"><div className="empty-state-title">No zones</div></div></td></tr>}</tbody></table></div></div>
           <div className="card"><div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', fontWeight: 600 }}>Locations</div><div className="table-wrap"><table className="table"><thead><tr><th>Code</th><th>Name</th><th>Warehouse</th></tr></thead><tbody>{rows(locQ).map((l:any)=><tr key={l.id}><td className="mono">{l.code}</td><td>{l.name}</td><td className="mono muted">{l.warehouseId}</td></tr>)}{rows(locQ).length===0&&<tr><td colSpan={3}><div className="empty-state"><div className="empty-state-title">No locations</div></div></td></tr>}</tbody></table></div></div>
         </div>

@@ -12,8 +12,8 @@ import { CreateLocationDto } from './dto/create-location.dto.js';
 import { CreateZoneDto, UpdateLocationDto, UpdateWarehouseDto, UpdateZoneDto } from './dto/update-warehouse.dto.js';
 
 class ListWarehouseQueryDto { cursor?: string; limit?: string; q?: string; status?: string; }
-class ListLocationQueryDto { warehouseId!: string; cursor?: string; limit?: string; q?: string; status?: string; }
-class ListZoneQueryDto { warehouseId!: string; cursor?: string; limit?: string; q?: string; }
+class ListLocationQueryDto { warehouseId?: string; cursor?: string; limit?: string; q?: string; status?: string; }
+class ListZoneQueryDto { warehouseId?: string; cursor?: string; limit?: string; q?: string; }
 
 @Controller()
 @UseGuards(AuthGuard, PermissionsGuard)

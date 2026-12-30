@@ -96,12 +96,14 @@ export class WarehousesService {
     } catch (e) { mapDbError(e); }
   }
 
-  async listZones(user: RequestUser, warehouseId: string, query: ListQuery = {}) {
-    const whId = requiredUuid(warehouseId, 'warehouseId');
-    const wh = await this.prisma.warehouse.findFirst({ where: { id: whId, organizationId: user.organizationId }, select: { id: true } });
-    if (!wh) throw new AppError('RESOURCE_NOT_FOUND');
+  async listZones(user: RequestUser, warehouseId: string | undefined, query: ListQuery = {}) {
+    const whId = warehouseId ? requiredUuid(warehouseId, 'warehouseId') : undefined;
+    if (whId) {
+      const wh = await this.prisma.warehouse.findFirst({ where: { id: whId, organizationId: user.organizationId }, select: { id: true } });
+      if (!wh) throw new AppError('RESOURCE_NOT_FOUND');
+    }
     const { q, paginated, cursor, limit } = listArgs(query);
-    const where: Record<string, unknown> = { organizationId: user.organizationId, warehouseId: whId };
+    const where: Record<string, unknown> = { organizationId: user.organizationId, ...(whId ? { warehouseId: whId } : {}) };
     if (q) where.OR = [{ code: { contains: q, mode: 'insensitive' } }, { name: { contains: q, mode: 'insensitive' } }];
     const items = await this.prisma.warehouseZone.findMany({ where: where as never, orderBy: [{ code: 'asc' }, { id: 'asc' }], take: paginated ? limit + 1 : 500 });
     if (!paginated && !q) return items;
@@ -149,12 +151,14 @@ export class WarehousesService {
     } catch (e) { mapDbError(e); }
   }
 
-  async listLocations(user: RequestUser, warehouseId: string, query: ListQuery = {}) {
-    const whId = requiredUuid(warehouseId, 'warehouseId');
-    const wh = await this.prisma.warehouse.findFirst({ where: { id: whId, organizationId: user.organizationId }, select: { id: true } });
-    if (!wh) throw new AppError('RESOURCE_NOT_FOUND');
+  async listLocations(user: RequestUser, warehouseId: string | undefined, query: ListQuery = {}) {
+    const whId = warehouseId ? requiredUuid(warehouseId, 'warehouseId') : undefined;
+    if (whId) {
+      const wh = await this.prisma.warehouse.findFirst({ where: { id: whId, organizationId: user.organizationId }, select: { id: true } });
+      if (!wh) throw new AppError('RESOURCE_NOT_FOUND');
+    }
     const { q, status, paginated, cursor, limit } = listArgs(query);
-    const where: Record<string, unknown> = { organizationId: user.organizationId, warehouseId: whId };
+    const where: Record<string, unknown> = { organizationId: user.organizationId, ...(whId ? { warehouseId: whId } : {}) };
     if (status) where.status = status;
     if (q) where.OR = [{ code: { contains: q, mode: 'insensitive' } }, { name: { contains: q, mode: 'insensitive' } }];
     const items = await this.prisma.storageLocation.findMany({

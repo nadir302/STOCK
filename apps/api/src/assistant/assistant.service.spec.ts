@@ -74,4 +74,61 @@ describe('AssistantService', () => {
     expect(anomalySignals).toHaveBeenCalled();
     expect(res.status).toBe('OK');
   });
+
+  it('routes Arabic stock-risk question to stock_risk_summary', async () => {
+    (global.fetch as any).mockResolvedValue({ ok: true, json: async () => ({ response: 'يوجد منتج واحد معرض للخطر.' }) });
+    const svc = new AssistantService({ product: { findMany: jest.fn(async () => []) } } as any, {
+      stockRisk: jest.fn(async () => ({ summary: { lowStockRiskCount: 1 }, policyBoundary: { message: 'x' }, items: [{ sku: 'SKU-1', available: 12, minStock: 10 }] })),
+      reorderSuggestions: jest.fn(async () => ({ summary: {}, policyBoundary: {}, items: [] })),
+      readiness: jest.fn(async () => ({ meta: {}, summary: {}, policyBoundary: {}, issues: [] })),
+    } as any, {} as any);
+    const res: any = await svc.chat({ organizationId: 'org', userId: 'u', permissions: ['reports.read'] } as any, { message: 'ما هي المنتجات المعرضة لخطر نفاد المخزون؟' });
+    expect(res.status).toBe('OK');
+    expect(res.toolCalls.some((t: any) => t.name === 'stock_risk_summary' && t.ok === true)).toBe(true);
+  });
+
+  it('routes Arabic product/SKU question to product_lookup', async () => {
+    (global.fetch as any).mockResolvedValue({ ok: true, json: async () => ({ response: 'المنتج SKU-DEMO-001 الحد الأدنى 10.' }) });
+    const svc = new AssistantService({ product: { findMany: jest.fn(async () => [{ sku: 'SKU-DEMO-001', name: 'Demo', minStockLevel: 10, maxStockLevel: 50, unit: { code: 'EA' } }]) } } as any, {
+      stockRisk: jest.fn(async () => ({ summary: {}, policyBoundary: {}, items: [] })),
+      reorderSuggestions: jest.fn(async () => ({ summary: {}, policyBoundary: {}, items: [] })),
+      readiness: jest.fn(async () => ({ meta: {}, summary: {}, policyBoundary: {}, issues: [] })),
+    } as any, {} as any);
+    const res: any = await svc.chat({ organizationId: 'org', userId: 'u', permissions: ['products.read'] } as any, { message: 'ما هو مخزون المنتج SKU-DEMO-001؟' });
+    expect(res.status).toBe('OK');
+    expect(res.toolCalls.some((t: any) => t.name === 'product_lookup' && t.ok === true)).toBe(true);
+  });
+
+  it('routes Arabic warehouse stock question to warehouse_stock_summary', async () => {
+    (global.fetch as any).mockResolvedValue({ ok: true, json: async () => ({ response: 'ملخص المستودع WH-DEMO.' }) });
+    const svc = new AssistantService({
+      warehouse: { findMany: jest.fn(async () => [{ id: 'wh1', code: 'WH-DEMO', name: 'Demo' }]) },
+      stockBalance: { groupBy: jest.fn(async () => [{ warehouseId: 'wh1', _count: { _all: 1 }, _sum: { onHandQuantity: 12, reservedQuantity: 0, quarantinedQuantity: 0 } }]) },
+    } as any, { stockRisk: jest.fn(), reorderSuggestions: jest.fn(), readiness: jest.fn() } as any, {} as any);
+    const res: any = await svc.chat({ organizationId: 'org', userId: 'u', permissions: ['inventory.read'] } as any, { message: 'ملخص المخزون حسب المستودع' });
+    expect(res.status).toBe('OK');
+    expect(res.toolCalls.some((t: any) => t.name === 'warehouse_stock_summary' && t.ok === true)).toBe(true);
+  });
+
+  it('routes Arabic open purchase orders question to open_purchase_orders_summary', async () => {
+    (global.fetch as any).mockResolvedValue({ ok: true, json: async () => ({ response: 'لا توجد أوامر شراء مفتوحة.' }) });
+    const svc = new AssistantService({
+      purchaseOrder: { findMany: jest.fn(async () => []) },
+    } as any, { stockRisk: jest.fn(), reorderSuggestions: jest.fn(), readiness: jest.fn() } as any, {} as any);
+    const res: any = await svc.chat({ organizationId: 'org', userId: 'u', permissions: ['purchasing.read'] } as any, { message: 'ما هي أوامر الشراء المفتوحة؟' });
+    expect(res.status).toBe('OK');
+    expect(res.toolCalls.some((t: any) => t.name === 'open_purchase_orders_summary' && t.ok === true)).toBe(true);
+  });
+
+  it('routes Arabic forecast readiness question to forecast_readiness_summary', async () => {
+    (global.fetch as any).mockResolvedValue({ ok: true, json: async () => ({ response: 'جاهزية التوقعات محدودة.' }) });
+    const svc = new AssistantService({} as any, {
+      stockRisk: jest.fn(async () => ({ summary: {}, policyBoundary: {}, items: [] })),
+      reorderSuggestions: jest.fn(async () => ({ summary: {}, policyBoundary: {}, items: [] })),
+      readiness: jest.fn(async () => ({ meta: {}, summary: { status: 'INSUFFICIENT' }, policyBoundary: {}, issues: [] })),
+    } as any, {} as any);
+    const res: any = await svc.chat({ organizationId: 'org', userId: 'u', permissions: ['reports.read'] } as any, { message: 'ما هي جاهزية التوقعات؟' });
+    expect(res.status).toBe('OK');
+    expect(res.toolCalls.some((t: any) => t.name === 'forecast_readiness_summary' && t.ok === true)).toBe(true);
+  });
 });

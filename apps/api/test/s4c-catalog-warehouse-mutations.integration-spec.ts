@@ -8,7 +8,7 @@ import { Test } from '@nestjs/testing';
 import { hashPassword } from '../src/access/password.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
-import { assignRole, createOrganization, createOwnerPool, createRole, createSite, createUser, createWarehouse, getWarehouseZoneByCode } from './helpers/db.js';
+import { assignRole, createOrganization, createOwnerPool, createRole, createSite, createStorageLocation, createUser, createWarehouse, createWarehouseZone, getWarehouseZoneByCode } from './helpers/db.js';
 import type { Pool } from 'pg';
 
 describe('Slice C catalog/warehouse mutations', () => {
@@ -28,14 +28,14 @@ describe('Slice C catalog/warehouse mutations', () => {
   async function login(slug: string, email: string) { const r = await api().post('/api/v1/auth/login').send({ organizationSlug: slug, email, password }); expect(r.status).toBe(201); return r.body.accessToken as string; }
 
   const perms = ['products.read','products.manage','warehouses.read','warehouses.manage','inventory.read','inventory.create_movement'];
-  let tokenA=''; let tokenB=''; let orgB: {id:string; slug:string};
+  let tokenA=''; let tokenB=''; let orgA: {id:string; slug:string}; let orgB: {id:string; slug:string};
   let unitId=''; let catId=''; let productId=''; let warehouseId=''; let locationId=''; let zoneId='';
 
   beforeAll(async () => {
     owner = createOwnerPool();
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication(); await configureApp(app); await app.init();
-    const orgA = await createOrganization(owner); orgB = await createOrganization(owner);
+    orgA = await createOrganization(owner); orgB = await createOrganization(owner);
     const a = await makeUser(orgA.id, perms); const b = await makeUser(orgB.id, perms);
     tokenA = await login(orgA.slug, a.email); tokenB = await login(orgB.slug, b.email);
     const site = await createSite(owner, orgB.id);
@@ -92,6 +92,42 @@ describe('Slice C catalog/warehouse mutations', () => {
     expect(cross.status).toBe(404);
     const crossA = await post(`/api/v1/products/${productId}/archive`, tokenA, {});
     expect(crossA.status).toBe(404);
+  });
+
+  it('lists locations and zones without warehouseId (scoped) and enforces tenant isolation', async () => {
+    const suffix = Date.now().toString().slice(-6);
+    const siteA = await createSite(owner, orgA.id, { code: `SA${suffix}` });
+    const siteB = await createSite(owner, orgB.id, { code: `SB${suffix}` });
+    const whA = await createWarehouse(owner, { organizationId: orgA.id, siteId: siteA.id, code: `WHA${suffix}` });
+    const whB = await createWarehouse(owner, { organizationId: orgB.id, siteId: siteB.id, code: `WHB${suffix}` });
+    const zoneA = await createWarehouseZone(owner, { organizationId: orgA.id, warehouseId: whA.id, code: `ZA${suffix}` });
+    const zoneB = await createWarehouseZone(owner, { organizationId: orgB.id, warehouseId: whB.id, code: `ZB${suffix}` });
+    const locA = await createStorageLocation(owner, { organizationId: orgA.id, warehouseId: whA.id, warehouseZoneId: zoneA.id, code: `LA${suffix}`, name: 'Loc A', locationType: 'STORAGE', status: 'ACTIVE' });
+    const locB = await createStorageLocation(owner, { organizationId: orgB.id, warehouseId: whB.id, warehouseZoneId: zoneB.id, code: `LB${suffix}`, name: 'Loc B', locationType: 'STORAGE', status: 'ACTIVE' });
+
+    const zonesNoFilterA = await api().get('/api/v1/warehouse-zones').set(auth(tokenA));
+    expect(zonesNoFilterA.status).toBe(200);
+    const zoneIdsA = (Array.isArray(zonesNoFilterA.body) ? zonesNoFilterA.body : zonesNoFilterA.body.items).map((z: any) => z.id);
+    expect(zoneIdsA).toContain(zoneA.id);
+    expect(zoneIdsA).not.toContain(zoneB.id);
+
+    const locsNoFilterA = await api().get('/api/v1/locations').set(auth(tokenA));
+    expect(locsNoFilterA.status).toBe(200);
+    const locIdsA = (Array.isArray(locsNoFilterA.body) ? locsNoFilterA.body : locsNoFilterA.body.items).map((l: any) => l.id);
+    expect(locIdsA).toContain(locA.id);
+    expect(locIdsA).not.toContain(locB.id);
+
+    const locsNoFilterB = await api().get('/api/v1/locations').set(auth(tokenB));
+    expect(locsNoFilterB.status).toBe(200);
+    const locIdsB = (Array.isArray(locsNoFilterB.body) ? locsNoFilterB.body : locsNoFilterB.body.items).map((l: any) => l.id);
+    expect(locIdsB).toContain(locB.id);
+    expect(locIdsB).not.toContain(locA.id);
+
+    const zonesNoFilterB = await api().get('/api/v1/warehouse-zones').set(auth(tokenB));
+    expect(zonesNoFilterB.status).toBe(200);
+    const zoneIdsB = (Array.isArray(zonesNoFilterB.body) ? zonesNoFilterB.body : zonesNoFilterB.body.items).map((z: any) => z.id);
+    expect(zoneIdsB).toContain(zoneB.id);
+    expect(zoneIdsB).not.toContain(zoneA.id);
   });
 
   it('warehouse/zone/location CRUD + archive + 409', async () => {
