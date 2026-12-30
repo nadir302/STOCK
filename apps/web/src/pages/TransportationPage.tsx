@@ -18,7 +18,9 @@ export function TransportationPage() {
   const ok = (m: string) => { setMsg(m); setErr(null); };
   const bad = (e: unknown) => { setErr(em(e)); setMsg(null); };
   const canRead = hasPermission('transportation.read');
-  const canManage = hasPermission('transportation.manage');
+  const canManageFleet = hasPermission('transportation.manage_fleet');
+  const canManageShipments = hasPermission('transportation.manage_shipment');
+  const canConfirmDelivery = hasPermission('transportation.confirm_delivery');
   const shipmentsQ = useQuery({ queryKey: ['t-shipments'], queryFn: () => api.get<any[] | { items: any[] }>('/api/v1/transportation/shipments'), enabled: canRead });
   const vehiclesQ = useQuery({ queryKey: ['t-vehicles'], queryFn: () => api.get<any[] | { items: any[] }>('/api/v1/transportation/vehicles'), enabled: canRead });
   const driversQ = useQuery({ queryKey: ['t-drivers'], queryFn: () => api.get<any[] | { items: any[] }>('/api/v1/transportation/drivers'), enabled: canRead });
@@ -48,7 +50,7 @@ export function TransportationPage() {
       {msg && <div className="alert alert-success" style={{ marginBottom: 12 }}>{msg}</div>}
       {err && <div className="alert alert-danger" style={{ marginBottom: 12 }}>{err}</div>}
 
-      {canManage && <div className="card card-pad" style={{ marginBottom: 16 }}>
+      {canManageFleet && <div className="card card-pad" style={{ marginBottom: 16 }}>
         <div style={{ fontWeight: 600, marginBottom: 12 }}>Vehicles & drivers</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12 }}>
           <label className="field"><span className="field-label">Vehicle code</span><input className="input" value={v.code} onChange={e => setV({ ...v, code: e.target.value })} /></label>
@@ -63,7 +65,7 @@ export function TransportationPage() {
         </div>
       </div>}
 
-      {canManage && <div className="card card-pad" style={{ marginBottom: 16 }}>
+      {canManageShipments && <div className="card card-pad" style={{ marginBottom: 16 }}>
         <div style={{ fontWeight: 600, marginBottom: 12 }}>Create delivery shipment (linked to POSTED sales shipment)</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 12 }}>
           <LookupSelect label="Sales shipment" required value={s.salesShipmentId} onChange={v => setS({ ...s, salesShipmentId: v })} path="/api/v1/sales-shipments" getOption={(x: any) => ({ value: x.id, label: x.shipmentNumber || x.id.slice(0, 8), hint: x.status })} />
@@ -73,7 +75,7 @@ export function TransportationPage() {
         </div>
       </div>}
 
-      {canManage && <div className="card card-pad" style={{ marginBottom: 16 }}>
+      {canManageFleet && <div className="card card-pad" style={{ marginBottom: 16 }}>
         <div style={{ fontWeight: 600, marginBottom: 12 }}>Update vehicle / driver</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12 }}>
           <LookupSelect label="Vehicle" value={vEditId} onChange={setVEditId} path="/api/v1/transportation/vehicles" getOption={(x: any) => ({ value: x.id, label: x.code, hint: x.plateNumber })} />
@@ -95,11 +97,11 @@ export function TransportationPage() {
           <label className="field"><span className="field-label">Delivered at (ISO, for delivery)</span><input className="input" value={proof.deliveredAt} onChange={e => setProof({ ...proof, deliveredAt: e.target.value })} placeholder="2026-12-22T10:00:00Z" /></label>
         </div>
         <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-          <button className="btn btn-secondary" disabled={!actionId || !!busy} onClick={() => run('Dispatch', `/api/v1/transportation/shipments/${actionId}/dispatch`, {})}>Dispatch</button>
-          <button className="btn btn-primary" disabled={!actionId || !proof.recipientName || !proof.deliveredAt || !!busy} onClick={() => run('Confirm delivery', `/api/v1/transportation/shipments/${actionId}/confirm-delivery`, { recipientName: proof.recipientName.trim(), deliveredAt: proof.deliveredAt.trim() })}>Confirm delivery</button>
-          <button className="btn btn-secondary" disabled={!actionId || !!busy} onClick={() => run('Report exception', `/api/v1/transportation/shipments/${actionId}/report-exception`, { reason: 'DELIVERY_ISSUE', note: 'Reported from UI' })}>Report exception</button>
-          <button className="btn btn-secondary" disabled={!actionId || !!busy} onClick={() => run('Resolve exception', `/api/v1/transportation/shipments/${actionId}/resolve-exception`, { note: 'Resolved from UI' })}>Resolve exception</button>
-          <button className="btn btn-danger" disabled={!actionId || !!busy} onClick={() => run('Cancel (DRAFT only)', `/api/v1/transportation/shipments/${actionId}/cancel`, { reason: 'Cancelled from UI' })}>Cancel (DRAFT only)</button>
+          <button className="btn btn-secondary" disabled={!actionId || !canManageShipments || !!busy} onClick={() => run('Dispatch', `/api/v1/transportation/shipments/${actionId}/dispatch`, {})}>Dispatch</button>
+          <button className="btn btn-primary" disabled={!actionId || !canConfirmDelivery || !proof.recipientName || !proof.deliveredAt || !!busy} onClick={() => run('Confirm delivery', `/api/v1/transportation/shipments/${actionId}/confirm-delivery`, { recipientName: proof.recipientName.trim(), deliveredAt: proof.deliveredAt.trim() })}>Confirm delivery</button>
+          <button className="btn btn-secondary" disabled={!actionId || !canManageShipments || !!busy} onClick={() => run('Report exception', `/api/v1/transportation/shipments/${actionId}/report-exception`, { reason: 'DELIVERY_ISSUE', note: 'Reported from UI' })}>Report exception</button>
+          <button className="btn btn-secondary" disabled={!actionId || !canManageShipments || !!busy} onClick={() => run('Resolve exception', `/api/v1/transportation/shipments/${actionId}/resolve-exception`, { note: 'Resolved from UI' })}>Resolve exception</button>
+          <button className="btn btn-danger" disabled={!actionId || !canManageShipments || !!busy} onClick={() => run('Cancel (DRAFT only)', `/api/v1/transportation/shipments/${actionId}/cancel`, { reason: 'Cancelled from UI' })}>Cancel (DRAFT only)</button>
         </div>
         <div className="field-hint" style={{ marginTop: 8 }}>Dispatch requires assigned ACTIVE vehicle+driver. Cancel only before dispatch. Post-dispatch issues use exception workflow (no auto stock reversal).</div>
       </div>

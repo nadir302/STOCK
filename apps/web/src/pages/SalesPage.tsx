@@ -51,7 +51,7 @@ export function SalesPage() {
       <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>{tabs.map(t => <button key={t} className={"btn " + (tab === t ? 'btn-primary' : 'btn-secondary')} onClick={() => setTab(t)}>{t}</button>)}</div>
 
       {tab === 'Customers' && <div style={{ display: 'grid', gap: 16 }}>
-        {hasPermission('sales.manage_customers') && <div className="card card-pad"><div style={{ fontWeight: 600, marginBottom: 12 }}>Create customer</div>
+        {hasPermission('sales.manage_customer') && <div className="card card-pad"><div style={{ fontWeight: 600, marginBottom: 12 }}>Create customer</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 12 }}>
             <label className="field"><span className="field-label">Code *</span><input className="input" value={cust.code} onChange={e => setCust({ ...cust, code: e.target.value })} /></label>
             <label className="field"><span className="field-label">Name *</span><input className="input" value={cust.name} onChange={e => setCust({ ...cust, name: e.target.value })} /></label>
@@ -66,7 +66,7 @@ export function SalesPage() {
       </div>}
 
       {tab === 'Sales Orders' && <div style={{ display: 'grid', gap: 16 }}>
-        {hasPermission('sales.manage_orders') && <div className="card card-pad"><div style={{ fontWeight: 600, marginBottom: 12 }}>Create sales order</div>
+        {hasPermission('sales.create_order') && <div className="card card-pad"><div style={{ fontWeight: 600, marginBottom: 12 }}>Create sales order</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 12 }}>
             <LookupSelect label="Customer" required value={so.customerId} onChange={v => setSo({ ...so, customerId: v })} path="/api/v1/customers" getOption={(c: any) => ({ value: c.id, label: c.code, hint: c.name })} />
             <label className="field"><span className="field-label">Order number *</span><input className="input" value={so.orderNumber} onChange={e => setSo({ ...so, orderNumber: e.target.value })} /></label>
@@ -74,7 +74,7 @@ export function SalesPage() {
           </div>
           <div style={{ marginTop: 12 }}><button className="btn btn-primary" disabled={mSo.isPending || !so.customerId || !so.orderNumber} onClick={() => mSo.mutate()}>Create order</button></div>
         </div>}
-        {hasPermission('sales.manage_orders') && <div className="card card-pad"><div style={{ fontWeight: 600, marginBottom: 12 }}>Add sales order line</div>
+        {hasPermission('sales.create_order') && <div className="card card-pad"><div style={{ fontWeight: 600, marginBottom: 12 }}>Add sales order line</div>
           <div className="alert alert-warning" style={{ marginBottom: 12 }}>Blocked by backend contract gap: no supported `POST /api/v1/sales-orders/lines` endpoint/DTO found in backend or OpenAPI. Action disabled (no fake call).</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12 }}>
             <LookupSelect label="Sales order" required value={soLine.salesOrderId} onChange={v => { setSoLine({ ...soLine, salesOrderId: v }); setSoActionId(v); }} path="/api/v1/sales-orders" getOption={(o: any) => ({ value: o.id, label: o.orderNumber, hint: o.status })} />
