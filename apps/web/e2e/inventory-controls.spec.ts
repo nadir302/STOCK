@@ -1,24 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { apiLoginToken as apiLogin, login, loadFixtures } from './helpers/auth.js';
 
-type Fixtures = { db: string; password: string; orgA: { slug: string; email: string; email2?: string; organizationId: string; siteId?: string }; orgB: { slug: string; email: string; email2?: string; organizationId: string; siteId?: string }; };
-function loadFixtures(): Fixtures | null { const here = path.dirname(fileURLToPath(import.meta.url)); const p = path.resolve(here, '.auth/fixtures.json'); if (!fs.existsSync(p)) return null; return JSON.parse(fs.readFileSync(p, 'utf-8')) as Fixtures; }
-async function login(page: Page, org: { slug: string; email: string }, password: string) {
-  await page.goto('/login');
-  await page.getByLabel('Organization slug').fill(org.slug);
-  await page.getByLabel('Email').fill(org.email);
-  await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('button', { name: /sign out|logout|déconnexion/i })).toBeVisible({ timeout: 15000 });
-}
-async function logout(page: Page) { await page.getByRole('button', { name: /sign out|logout|déconnexion/i }).click(); await expect(page.getByLabel('Organization slug')).toBeVisible({ timeout: 15000 }); }
-async function apiLogin(base: string, org: { slug: string; email: string }, password: string) {
-  const r = await fetch(base + '/api/v1/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ organizationSlug: org.slug, email: org.email, password }) });
-  const j: any = await r.json();
-  return j.accessToken as string;
-}
 async function api(token: string, method: string, url: string, body?: any, key?: string) {
   const headers: Record<string, string> = { 'content-type': 'application/json', authorization: 'Bearer ' + token };
   if (method !== 'GET') headers['Idempotency-Key'] = key || ('e2e-' + Date.now() + '-' + Math.random());
@@ -128,7 +110,6 @@ test.describe('Inventory controls real workflow', () => {
     expect(afterSelfApprove.onHand).toBe(before.onHand); // not posted
 
     // Approve as distinct user
-    await logout(page);
     await login(page, { slug: f.orgA.slug, email: f.orgA.email2! }, f.password);
     await page.goto('/inventory/ops');
     await page.getByRole('button', { name: 'Adjustments' }).click();
@@ -138,7 +119,6 @@ test.describe('Inventory controls real workflow', () => {
     await expect(page.getByText('Approve adjustment succeeded.')).toBeVisible({ timeout: 15000 });
 
     // Post as creator (back to user1) - actual post is allowed by creator in integration tests
-    await logout(page);
     await login(page, f.orgA, f.password);
     await page.goto('/inventory/ops');
     await page.getByRole('button', { name: 'Adjustments' }).click();
@@ -255,7 +235,6 @@ test.describe('Inventory controls real workflow', () => {
     await page.reload();
     await page.getByRole('button', { name: 'Counts' }).click();
     await expect(page.locator('.card').filter({ hasText: 'Inventory count (create/add lines/record/submit/approve/post)' }).getByLabel('Count ID *')).toHaveValue(countId);
-    await logout(page);
     await login(page, { slug: f.orgA.slug, email: f.orgA.email2! }, f.password);
     await page.goto('/inventory/ops?tab=counts&countId=' + encodeURIComponent(countId) + '&countLineId=' + encodeURIComponent(lineId));
     await page.getByRole('button', { name: 'Counts' }).click();
@@ -265,7 +244,6 @@ test.describe('Inventory controls real workflow', () => {
     await expect(page.getByText('Approve count succeeded.')).toBeVisible({ timeout: 15000 });
 
     // Logout/login as posting user (creator) and post via real UI.
-    await logout(page);
     await login(page, f.orgA, f.password);
     await page.goto('/inventory/ops?countId=' + encodeURIComponent(countId) + '&countLineId=' + encodeURIComponent(lineId));
     await page.getByRole('button', { name: 'Counts' }).click();

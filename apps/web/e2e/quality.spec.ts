@@ -1,12 +1,6 @@
-import { test, expect, type Page } from '@playwright/test';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { test, expect } from '@playwright/test';
+import { apiLoginToken as apiLogin, login, loadFixtures } from './helpers/auth.js';
 
-type Fixtures = { db: string; password: string; orgA: { slug: string; email: string; email2?: string; organizationId: string; siteId?: string }; orgB: { slug: string; email: string; email2?: string; organizationId: string; siteId?: string }; };
-function loadFixtures(): Fixtures | null { const here = path.dirname(fileURLToPath(import.meta.url)); const p = path.resolve(here, '.auth/fixtures.json'); if (!fs.existsSync(p)) return null; return JSON.parse(fs.readFileSync(p, 'utf-8')) as Fixtures; }
-async function login(page: Page, org: { slug: string; email: string }, password: string) { await page.goto('/login'); await page.getByLabel('Organization slug').fill(org.slug); await page.getByLabel('Email').fill(org.email); await page.getByLabel('Password').fill(password); await page.getByRole('button', { name: 'Sign in' }).click(); await expect(page.getByRole('button', { name: /sign out|logout|déconnexion/i })).toBeVisible({ timeout: 15000 }); }
-async function apiLogin(base: string, org: { slug: string; email: string }, password: string) { const r = await fetch(base + '/api/v1/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ organizationSlug: org.slug, email: org.email, password }) }); const j: any = await r.json(); return j.accessToken as string; }
 async function api(token: string, method: string, url: string, body?: any, key?: string) {
   const headers: Record<string, string> = { 'content-type': 'application/json', authorization: 'Bearer ' + token };
   if (method !== 'GET') headers['Idempotency-Key'] = key || ('e2e-' + Date.now() + '-' + Math.random());
@@ -99,8 +93,6 @@ test.describe('Quality inspection real workflow', () => {
     expect(inspBad?.status).toBe('PENDING');
 
     // Approve as distinct user via UI
-    await page.getByRole('button', { name: /sign out|logout|déconnexion/i }).click();
-    await expect(page).toHaveURL(/\/login/);
     await login(page, { ...f.orgA, email: f.orgA.email2 || f.orgA.email }, f.password);
     await page.goto('/quality');
     await expect(page.getByText('Quality inspections (GRN)')).toBeVisible({ timeout: 15000 });

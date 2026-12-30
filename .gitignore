@@ -28,6 +28,10 @@ Thumbs.db
 # Playwright e2e auth fixtures (secrets)
 apps/web/e2e/.auth/
 
+# Playwright artifacts / local reports (never committed)
+apps/web/test-results/
+apps/web/lighthouse-*.json
+
 # Locally uploaded invoice documents (never committed; outside public root)
 apps/api/storage/
 

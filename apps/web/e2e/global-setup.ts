@@ -40,4 +40,7 @@ export default async function globalSetup() {
   if (fixtures?.db !== 'stockflow_test') {
     throw new Error(`E2E fixtures DB mismatch: expected stockflow_test`);
   }
+  // Clear cached auth tokens so tests re-login after fixture reseed (avoids stale tokens / rate-limit bursts).
+  const tokenCachePath = path.join(here, '.auth', 'token-cache.json');
+  if (fs.existsSync(tokenCachePath)) fs.unlinkSync(tokenCachePath);
 }

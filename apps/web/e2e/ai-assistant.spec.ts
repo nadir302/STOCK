@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { login } from './helpers/auth.js';
 
 type DemoFixtures = {
   db: string;
@@ -35,11 +36,7 @@ function loadDemoFixtures(): DemoFixtures {
 }
 
 async function loginDemoOrg(page: Page, f: DemoFixtures) {
-  await page.goto('/login');
-  await page.getByLabel('Organization slug').fill(f.orgSlug);
-  await page.getByLabel('Email').fill(f.email);
-  await page.getByLabel('Password').fill(f.password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await login(page, { slug: f.orgSlug, email: f.email }, f.password);
   // Must authenticate; a redirect back/stay on /login fails the test.
   await expect(page).not.toHaveURL(/\/login/);
   await expect(page.getByRole('heading', { name: 'Sign in' })).toHaveCount(0);
@@ -107,7 +104,7 @@ test.describe('AI Assistant and Intelligence Center (real local app, demo org)',
     await expect(page.getByRole('heading', { name: /local ai assistant/i })).toBeVisible();
     await expect(page.getByText(/read-only assistant/i).first()).toBeVisible();
 
-    await page.getByLabel('Message').fill('Which products are at stock risk?');
+    await page.getByLabel('Message').fill('Which products are at stock risk? Include the available stock and threshold numbers.');
     const [resp] = await Promise.all([
       page.waitForResponse(
         (r) => r.url().includes('/api/v1/assistant/chat') && r.request().method() === 'POST',

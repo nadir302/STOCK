@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { login as loginWithSession } from './helpers/auth.js';
 
 type Fixtures = {
   db: string;
@@ -69,7 +70,7 @@ test.describe('authenticated backend E2E', () => {
 
   test('authenticated dashboard has no critical/serious axe violations', async ({ page }) => {
     const f = fixtures!;
-    await login(page, f.orgA, f.password);
+    await loginWithSession(page, f.orgA, f.password);
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('button', { name: /sign out|logout|déconnexion/i })).toBeVisible({ timeout: 15000 });
     const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
@@ -79,7 +80,7 @@ test.describe('authenticated backend E2E', () => {
 
   test('authenticated key routes load and have no critical/serious axe violations', async ({ page }) => {
     const f = fixtures!;
-    await login(page, f.orgA, f.password);
+    await loginWithSession(page, f.orgA, f.password);
     await expect(page.getByRole('button', { name: /sign out|logout|déconnexion/i })).toBeVisible({ timeout: 15000 });
     const routes = ['/products', '/inventory', '/reports', '/admin/users'];
     for (const route of routes) {
