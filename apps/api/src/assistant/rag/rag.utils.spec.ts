@@ -1,4 +1,3 @@
-import { describe, expect, it } from '@jest/globals';
 import { chunkText, clip, cosineSimilarity, normalizeText, safeSnippet, sha256 } from './rag.utils.js';
 
 describe('rag.utils', () => {

@@ -836,24 +836,36 @@ export class ForecastsService {
     const limit = optionalInt(q.limit, 'limit', 10, 1, 20);
     const org = user.organizationId;
     const nowIso = new Date().toISOString();
-    // D-01 provisional: orderedQuantity by requestedDate, excluding DRAFT/CANCELLED; skip/count null dates.
+    // D-01 provisional: orderedQuantity by requestedDate, excluding DRAFT/PENDING_APPROVAL/CANCELLED; skip/count null dates.
     // D-02 provisional: returns not subtracted.
-    // D-03 provisional: lead time = median PO approval to goods receipt; if none, 7 days.
+    // D-03 provisional: per-product lead time = median for the product's supplier (supplier of the latest
+    //   APPROVED/PARTIALLY_RECEIVED/RECEIVED/CLOSED PO line for the product), falling back to organization
+    //   median, then 7 days. Only POSTED goods receipts count.
     // D-04 provisional: safety stock = minStockLevel; if missing, 0 with warning.
     // D-05 provisional: review period = 7 days.
     const reviewPeriodDays = 7;
-
-    const leadRows = await this.prisma.$queryRaw<Array<{ days: number }>>(Prisma.sql`
+    const median = (values: number[]): number | null => {
+      if (!values.length) return null;
+      const sorted = [...values].sort((a, b) => a - b);
+      return sorted.length % 2 === 1
+        ? sorted[(sorted.length - 1) / 2]!
+        : (sorted[sorted.length / 2 - 1]! + sorted[sorted.length / 2]!) / 2;
+    };
+    const orgLeadRows = await this.prisma.$queryRaw<Array<{ days: number }>>(Prisma.sql`
       SELECT EXTRACT(EPOCH FROM (gr."postedAt" - po."approvedAt"))/86400.0 AS days
       FROM "GoodsReceipt" gr
       JOIN "PurchaseOrder" po ON po."organizationId"=gr."organizationId" AND po."id"=gr."purchaseOrderId"
-      WHERE gr."organizationId"=${org}::uuid AND po."approvedAt" IS NOT NULL AND gr."postedAt" IS NOT NULL AND gr."postedAt" >= po."approvedAt"
+      WHERE gr."organizationId"=${org}::uuid AND gr."status"='POSTED'
+        AND po."approvedAt" IS NOT NULL AND gr."postedAt" IS NOT NULL AND gr."postedAt" >= po."approvedAt"
     `);
-    const leadVals = leadRows.map(r => Number(r.days)).filter(n => Number.isFinite(n) && n >= 0).sort((a,b)=>a-b);
-    const medianLeadTimeDays = leadVals.length ? (leadVals.length % 2 === 1 ? leadVals[(leadVals.length-1)/2] : (leadVals[leadVals.length/2 -1] + leadVals[leadVals.length/2]) / 2) : 7;
-    const leadTimeSource = leadVals.length ? 'MEDIAN_PO_APPROVAL_TO_GR_POSTED' : 'DEFAULT_7_DAYS_NO_HISTORY';
+    const orgLeadVals = orgLeadRows.map(r => Number(r.days)).filter(n => Number.isFinite(n) && n >= 0);
+    const organizationMedianLeadTimeDays = median(orgLeadVals);
+    const organizationLeadTimeSource = organizationMedianLeadTimeDays != null
+      ? 'MEDIAN_ORG_PO_APPROVAL_TO_GR_POSTED'
+      : 'DEFAULT_7_DAYS_NO_HISTORY';
+    const summaryLeadTimeDays = organizationMedianLeadTimeDays ?? 7;
 
-    const filters: Prisma.Sql[] = [Prisma.sql`p."organizationId"=${org}::uuid`, Prisma.sql`so."status" NOT IN ('DRAFT','CANCELLED')`];
+    const filters: Prisma.Sql[] = [Prisma.sql`p."organizationId"=${org}::uuid`, Prisma.sql`so."status" NOT IN ('DRAFT','PENDING_APPROVAL','CANCELLED')`];
     if (q.productId) filters.push(Prisma.sql`p."id"=${q.productId}::uuid`);
     if (q.warehouseId) filters.push(Prisma.sql`w."id"=${q.warehouseId}::uuid`);
     const where = Prisma.sql`WHERE ${Prisma.join(filters, ' AND ')}`;
@@ -881,10 +893,47 @@ export class ForecastsService {
         FROM "SalesOrderLine" sol
         JOIN "SalesOrder" so ON so."organizationId"=sol."organizationId" AND so."id"=sol."salesOrderId"
         WHERE sol."organizationId"=${org}::uuid AND sol."productId"=${c.productId}::uuid AND sol."sourceWarehouseId"=${c.warehouseId}::uuid
-          AND so."status" NOT IN ('DRAFT','CANCELLED') AND sol."requestedDate" IS NOT NULL
+          AND so."status" NOT IN ('DRAFT','PENDING_APPROVAL','CANCELLED') AND sol."requestedDate" IS NOT NULL
         GROUP BY sol."requestedDate"::date
         ORDER BY sol."requestedDate"::date ASC
       `);
+      // Product's supplier = supplier of the most recent PO line for this product on an
+      // eligible PO (draft/pending/cancelled excluded; tie-break: PO createdAt DESC, PO id DESC).
+      const supplierRows = await this.prisma.$queryRaw<Array<{ supplierId: string }>>(Prisma.sql`
+        SELECT po."supplierId"::text AS "supplierId"
+        FROM "PurchaseOrderLine" pol
+        JOIN "PurchaseOrder" po ON po."organizationId"=pol."organizationId" AND po."id"=pol."purchaseOrderId"
+        WHERE pol."organizationId"=${org}::uuid AND pol."productId"=${c.productId}::uuid
+          AND po."status" IN ('APPROVED','PARTIALLY_RECEIVED','RECEIVED','CLOSED')
+        ORDER BY po."createdAt" DESC, po."id" DESC
+        LIMIT 1
+      `);
+      const productSupplierId = supplierRows[0]?.supplierId ?? null;
+      let leadVals: number[] = [];
+      let leadTimeSource = organizationLeadTimeSource;
+      if (productSupplierId) {
+        const supplierLeadRows = await this.prisma.$queryRaw<Array<{ days: number }>>(Prisma.sql`
+          SELECT EXTRACT(EPOCH FROM (gr."postedAt" - po."approvedAt"))/86400.0 AS days
+          FROM "GoodsReceipt" gr
+          JOIN "PurchaseOrder" po ON po."organizationId"=gr."organizationId" AND po."id"=gr."purchaseOrderId"
+          WHERE gr."organizationId"=${org}::uuid AND gr."status"='POSTED'
+            AND po."supplierId"=${productSupplierId}::uuid
+            AND po."approvedAt" IS NOT NULL AND gr."postedAt" IS NOT NULL AND gr."postedAt" >= po."approvedAt"
+        `);
+        const supplierVals = supplierLeadRows.map(r => Number(r.days)).filter(n => Number.isFinite(n) && n >= 0);
+        const supplierMedian = median(supplierVals);
+        if (supplierMedian != null) {
+          leadVals = supplierVals;
+          leadTimeSource = 'MEDIAN_SUPPLIER_PO_APPROVAL_TO_GR_POSTED';
+        }
+      }
+      const supplierMedianLeadTimeDays = leadTimeSource === 'MEDIAN_SUPPLIER_PO_APPROVAL_TO_GR_POSTED' ? median(leadVals) : null;
+      const leadTimeDays = supplierMedianLeadTimeDays ?? organizationMedianLeadTimeDays ?? 7;
+      const leadTimeObservationCount = leadTimeSource === 'MEDIAN_SUPPLIER_PO_APPROVAL_TO_GR_POSTED'
+        ? leadVals.length
+        : leadTimeSource === 'MEDIAN_ORG_PO_APPROVAL_TO_GR_POSTED'
+          ? orgLeadVals.length
+          : 0;
       const rawPoints: BaselinePoint[] = demandRows.map(r => ({ date: r.d.toISOString().slice(0,10), quantity: String(r.qty) }));
       const todayDate = nowIso.slice(0,10);
       const yesterdayDate = addDays(todayDate, -1);
@@ -906,7 +955,7 @@ export class ForecastsService {
         }
       }
       const historyValues = points.map(p => Number(p.quantity));
-      const horizonDays = Math.max(7, Math.ceil(medianLeadTimeDays) + reviewPeriodDays);
+      const horizonDays = Math.max(7, Math.ceil(leadTimeDays) + reviewPeriodDays);
       // simple 4x7 rolling-origin backtest (deterministic)
       let backtest: any = { status: 'INSUFFICIENT_HISTORY' };
       const needed = 7 + 7*4;
@@ -976,7 +1025,7 @@ export class ForecastsService {
         productId: c.productId, warehouseId: c.warehouseId, sku: c.sku, productName: c.productName, warehouseCode: c.warehouseCode,
         label: points.length > 0 ? 'PREVIEW - UNAPPROVED' : 'PREVIEW - UNAPPROVED - SYNTHETIC',
         isSynthetic: points.length === 0,
-        demandDefinition: 'D-01 provisional: orderedQuantity by requestedDate, excluding DRAFT/CANCELLED; null requestedDate skipped/counted.',
+        demandDefinition: 'D-01 provisional: orderedQuantity by requestedDate, excluding DRAFT/PENDING_APPROVAL/CANCELLED; null requestedDate skipped/counted.',
         returnsSubtracted: false,
         datedLines: c.datedLines, nullDateLines: c.nullDateLines,
         historyPoints: points.length,
@@ -985,7 +1034,8 @@ export class ForecastsService {
         lastObservedDemandDate,
         filledZeroDays,
         staleHistory,
-        leadTimeDays: medianLeadTimeDays, leadTimeSource,
+        leadTimeDays, leadTimeSource, leadTimeObservationCount,
+        leadTimeSupplierId: productSupplierId,
         reviewPeriodDays, horizonDays,
         safetyStock, safetyStockWarning,
         availableStock: available, incomingQty,
@@ -1013,7 +1063,7 @@ export class ForecastsService {
             label: it.label,
             isSynthetic: !!it.isSynthetic,
             demandDefinition: it.demandDefinition,
-            params: { leadTimeDays: it.leadTimeDays, leadTimeSource: it.leadTimeSource, reviewPeriodDays: it.reviewPeriodDays, safetyStock: it.safetyStock, availableStock: it.availableStock, incomingQty: it.incomingQty, suggestedQty: it.suggestedQty, expectedStockoutDate: it.expectedStockoutDate, backtest: it.backtest, provisionalPolicy: 'D01-D05_LOCAL_TEST_ONLY' } as any,
+            params: { leadTimeDays: it.leadTimeDays, leadTimeSource: it.leadTimeSource, leadTimeObservationCount: it.leadTimeObservationCount, leadTimeSupplierId: it.leadTimeSupplierId, reviewPeriodDays: it.reviewPeriodDays, safetyStock: it.safetyStock, availableStock: it.availableStock, incomingQty: it.incomingQty, suggestedQty: it.suggestedQty, expectedStockoutDate: it.expectedStockoutDate, backtest: it.backtest, provisionalPolicy: 'D01-D05_LOCAL_TEST_ONLY' } as any,
           },
         });
         storedRunIds.push(run.id);
@@ -1026,8 +1076,8 @@ export class ForecastsService {
     }
 
     return {
-      meta: { generatedAt: nowIso, label: 'PREVIEW - UNAPPROVED', advisoryOnly: true, noWrites: !q.store, stored: !!q.store, provisionalPolicy: { D01: 'orderedQuantity by requestedDate excluding DRAFT/CANCELLED; null dates skipped/counted', D02: 'returns not subtracted', D03: 'lead time median PO approval->goods receipt else 7 days', D04: 'safety stock=minStockLevel else 0 warning', D05: 'review period 7 days' } },
-      summary: { candidateSeries: candidates.length, leadTimeDays: medianLeadTimeDays, leadTimeSource, reviewPeriodDays, storedRunCount: storedRunIds.length },
+      meta: { generatedAt: nowIso, label: 'PREVIEW - UNAPPROVED', advisoryOnly: true, noWrites: !q.store, stored: !!q.store, provisionalPolicy: { D01: 'orderedQuantity by requestedDate excluding DRAFT/PENDING_APPROVAL/CANCELLED; null dates skipped/counted', D02: 'returns not subtracted', D03: 'lead time per product: median for product supplier (latest APPROVED/PARTIALLY_RECEIVED/RECEIVED/CLOSED PO), fallback organization median, then 7 days; POSTED receipts only', D04: 'safety stock=minStockLevel else 0 warning', D05: 'review period 7 days' } },
+      summary: { candidateSeries: candidates.length, leadTimeDays: summaryLeadTimeDays, leadTimeSource: organizationLeadTimeSource, leadTimeBasis: 'ORGANIZATION_MEDIAN_OR_DEFAULT', reviewPeriodDays, storedRunCount: storedRunIds.length },
       items,
       storedRunIds,
     };

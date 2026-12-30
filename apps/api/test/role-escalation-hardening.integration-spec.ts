@@ -1,7 +1,5 @@
 /** Role administration privilege-escalation hardening (DB-function enforced). */
-// @ts-ignore
-import { afterAll, beforeAll, describe, expect, it, jest } from '@jest/globals';
-jest.setTimeout(60_000);
+import.meta.jest.setTimeout(60_000);
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
@@ -37,7 +35,7 @@ describe('Role administration escalation hardening', () => {
 
   const api = () => request(app.getHttpServer());
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
-  const post = (path: string, token: string, body: unknown) =>
+  const post = (path: string, token: string, body: Record<string, unknown>) =>
     api().post(path).set(auth(token)).set('Idempotency-Key', randomUUID()).send(body);
 
   async function grantDirect(roleId: string, permissionCode: string): Promise<void> {
