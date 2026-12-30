@@ -125,6 +125,8 @@ describe('DB-1 schema, catalog and relational integrity (integration)', () => {
         'InvoiceExtraction',
         'InvoiceMatchFinding',
         'InvoiceMatchRun',
+        'InvoiceRagChunk',
+        'InvoiceRagDocument',
         'Organization',
         'OrganizationSettings',
         'Permission',

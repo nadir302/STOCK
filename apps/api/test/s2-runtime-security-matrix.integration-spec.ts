@@ -79,7 +79,7 @@ const ALL_PERMS = [
   'returns.read','returns.manage_customer_return','returns.manage_supplier_return',
   'quality.read','quality.inspect','quality.approve',
   'transportation.read','transportation.manage_fleet','transportation.manage_shipment','transportation.confirm_delivery',
-  'users.read','users.manage','roles.read','roles.manage',
+  'users.read','users.manage','roles.read','roles.manage','audit.read',
 ];
 
 jest.setTimeout(30_000); // evidence-based: sequential 147-route matrix completed in ~30s on stockflow_test (5/5 PASS, 0 INTERNAL_ERROR)

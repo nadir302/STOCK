@@ -26,8 +26,8 @@ const NAV: NavItem[] = [
   { to: '/assistant', label: 'AI Assistant', icon: Sparkles, perm: 'reports.read' },
   { to: '/invoices', label: 'Invoice Intelligence', icon: ScrollText, perm: 'invoices.read' },
   { to: '/reports', label: 'Reports', icon: BarChart3, section: 'ADMINISTRATION', perm: 'reports.read' },
-  { to: '/admin/users', label: 'Users & Access', icon: Users, anyPerm: ['admin.read_users', 'admin.read_roles'] },
-  { to: '/admin/audit', label: 'Audit History', icon: ScrollText, perm: 'admin.read_audit_logs' },
+  { to: '/admin/users', label: 'Users & Access', icon: Users, anyPerm: ['users.read', 'roles.read'] },
+  { to: '/admin/audit', label: 'Audit History', icon: ScrollText, perm: 'audit.read' },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {

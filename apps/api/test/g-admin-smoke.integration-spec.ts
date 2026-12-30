@@ -18,12 +18,14 @@ describe('Slice G admin smoke', () => {
   async function makeUser(orgId:string, perms:string[]){ const role=await createRole(owner,orgId); for(const p of perms) await owner.query(`INSERT INTO "RolePermission" ("organizationId","roleId","permissionCode") VALUES ($1,$2,$3)`,[orgId,role.id,p]); const user=await createUser(owner,{organizationId:orgId,passwordHash:await hashPassword(password),status:'ACTIVE'}); await assignRole(owner,orgId,user.id,role.id); const email=(await owner.query(`SELECT email FROM "AppUser" WHERE id=$1`,[user.id])).rows[0].email as string; return {id:user.id as string,email}; }
   async function login(slug:string,email:string){ const r=await api().post('/api/v1/auth/login').send({organizationSlug:slug,email,password}); expect(r.status).toBe(201); return r.body.accessToken as string; }
 
-  let token=''; let org:any; let orgB:any; let tokenB='';
+  let token=''; let tokenNoAudit=''; let org:any; let orgB:any; let tokenB='';
   beforeAll(async()=>{ owner=createOwnerPool(); const m=await Test.createTestingModule({imports:[AppModule]}).compile(); app=m.createNestApplication(); await configureApp(app); await app.init();
     org=await createOrganization(owner); orgB=await createOrganization(owner);
-    const a=await makeUser(org.id,['users.read','users.manage','roles.read','roles.manage']);
-    const b=await makeUser(orgB.id,['users.read','users.manage','roles.read','roles.manage']);
+    const a=await makeUser(org.id,['users.read','users.manage','roles.read','roles.manage','audit.read']);
+    const b=await makeUser(orgB.id,['users.read','users.manage','roles.read','roles.manage','audit.read']);
+    const noAudit=await makeUser(org.id,['users.read','roles.read']);
     token=await login(org.slug,a.email); tokenB=await login(orgB.slug,b.email);
+    tokenNoAudit=await login(org.slug,noAudit.email);
   });
   afterAll(async()=>{ await app?.close(); await owner?.end(); });
 
@@ -38,6 +40,13 @@ describe('Slice G admin smoke', () => {
     for (const u of (users.body as any[])) expect(idsB).not.toContain(u.id);
     const audit = await api().get('/api/v1/admin/audit-logs').set(auth(token));
     expect(audit.status).toBe(200);
+  });
+
+  it('audit-logs requires auth and audit.read permission', async () => {
+    const noAuth = await api().get('/api/v1/admin/audit-logs');
+    expect(noAuth.status).toBe(401);
+    const forbidden = await api().get('/api/v1/admin/audit-logs').set(auth(tokenNoAudit));
+    expect(forbidden.status).toBe(403);
   });
 
   it('creates role, grants permission, assigns/removes role, prevents system role delete', async () => {

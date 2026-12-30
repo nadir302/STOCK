@@ -18,9 +18,9 @@ export function AdminUsersPage() {
   const ok = (m: string) => { setMsg(m); setErr(null); };
   const bad = (e: unknown) => { const er = e as ApiError; setErr(er?.status === 403 ? 'Permission denied.' : er?.message || 'Request failed.'); setMsg(null); };
 
-  const usersQ = useQuery({ queryKey: ['admin-users'], queryFn: () => api.get<{ items: User[] } | User[]>('/api/v1/admin/users'), enabled: hasPermission('admin.read_users') });
-  const rolesQ = useQuery({ queryKey: ['admin-roles'], queryFn: () => api.get<{ items: Role[] } | Role[]>('/api/v1/admin/roles'), enabled: hasPermission('admin.read_roles') || hasPermission('admin.read_users') });
-  const invQ = useQuery({ queryKey: ['admin-invitations'], queryFn: () => api.get<{ items: Invitation[] } | Invitation[]>('/api/v1/admin/invitations'), enabled: hasPermission('admin.read_users') });
+  const usersQ = useQuery({ queryKey: ['admin-users'], queryFn: () => api.get<{ items: User[] } | User[]>('/api/v1/admin/users'), enabled: hasPermission('users.read') });
+  const rolesQ = useQuery({ queryKey: ['admin-roles'], queryFn: () => api.get<{ items: Role[] } | Role[]>('/api/v1/admin/roles'), enabled: hasPermission('roles.read') || hasPermission('users.read') });
+  const invQ = useQuery({ queryKey: ['admin-invitations'], queryFn: () => api.get<{ items: Invitation[] } | Invitation[]>('/api/v1/admin/invitations'), enabled: hasPermission('users.read') });
   const users: User[] = Array.isArray(usersQ.data) ? usersQ.data : (usersQ.data?.items || []);
   const roles: Role[] = Array.isArray(rolesQ.data) ? rolesQ.data : (rolesQ.data?.items || []);
   const invitations: Invitation[] = Array.isArray(invQ.data) ? invQ.data : (invQ.data?.items || []);

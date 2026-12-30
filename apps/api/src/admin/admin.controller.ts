@@ -66,6 +66,6 @@ export class AdminController {
   @Post('roles/:id/permissions/revoke') @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) @Permissions('roles.manage')
   revokePerm(@CurrentUser() user: RequestUser | undefined, @Param('id') id: string, @Body() body: PermissionBodyDto, @IdempotencyKey() idem: string) { return this.admin.revokePermission(requireUser(user), id, body, idem); }
 
-  @Get('audit-logs') @Permissions('users.read')
+  @Get('audit-logs') @Permissions('audit.read')
   auditLogs(@CurrentUser() user: RequestUser | undefined, @Query() q: { limit?: string; cursor?: string }) { return this.admin.listAuditLogs(requireUser(user), q ?? {}); }
 }

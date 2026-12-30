@@ -21,6 +21,7 @@ import { ReportsController } from '../src/reports/reports.controller.js';
 import { ForecastsController } from '../src/forecasts/forecasts.controller.js';
 import { ScanController } from '../src/scan/scan.controller.js';
 import { AssistantController } from '../src/assistant/assistant.controller.js';
+import { InvoiceRagController } from '../src/assistant/rag/invoice-rag.controller.js';
 import { InvoicesController } from '../src/invoices/invoices.controller.js';
 import { TransfersController } from '../src/transfers/transfers.controller.js';
 import { AdminController } from '../src/admin/admin.controller.js';
@@ -35,7 +36,7 @@ describe('Phase 1B OpenAPI contract drift', () => {
     const controllers = [
       AuthController, HealthController, CatalogController, WarehousesController,
       InventoryController, ManufacturingController, SupplyChainController,
-      ReportsController, ForecastsController, ScanController, AssistantController, InvoicesController, TransfersController, AdminController,
+      ReportsController, ForecastsController, ScanController, AssistantController, InvoiceRagController, InvoicesController, TransfersController, AdminController,
       InvitationAcceptController, TransportationController,
     ];
     const routes: string[] = [];
