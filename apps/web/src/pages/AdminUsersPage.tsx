@@ -25,7 +25,7 @@ export function AdminUsersPage() {
   const roles: Role[] = Array.isArray(rolesQ.data) ? rolesQ.data : (rolesQ.data?.items || []);
   const invitations: Invitation[] = Array.isArray(invQ.data) ? invQ.data : (invQ.data?.items || []);
 
-  const [invite, setInvite] = useState({ email: '', roleId: '' });
+  const [invite, setInvite] = useState({ email: '', displayName: '', roleId: '' });
   const [assign, setAssign] = useState({ userId: '', roleId: '' });
   const [selectedUserId, setSelectedUserId] = useState('');
   const [roleForm, setRoleForm] = useState({ code: '', name: '', description: '' });
@@ -33,7 +33,7 @@ export function AdminUsersPage() {
   const [revokeInvId, setRevokeInvId] = useState('');
   const [editRole, setEditRole] = useState({ roleId: '', name: '', description: '' });
 
-  const mInvite = useMutation({ mutationFn: () => api.post('/api/v1/admin/users/invite', { email: invite.email.trim(), roleId: invite.roleId }), onSuccess: () => { ok('Invitation created.'); setInvite({ email: '', roleId: '' }); qc.invalidateQueries({ queryKey: ['admin-invitations'] }); }, onError: bad });
+  const mInvite = useMutation({ mutationFn: () => api.post('/api/v1/admin/users/invite', { email: invite.email.trim(), displayName: invite.displayName.trim(), roleId: invite.roleId }), onSuccess: () => { ok('Invitation created.'); setInvite({ email: '', displayName: '', roleId: '' }); qc.invalidateQueries({ queryKey: ['admin-invitations'] }); }, onError: bad });
   const mAssign = useMutation({ mutationFn: () => api.post(`/api/v1/admin/users/${assign.userId}/roles/assign`, { roleId: assign.roleId }), onSuccess: () => { ok('Role assigned.'); qc.invalidateQueries({ queryKey: ['admin-users'] }); }, onError: bad });
   const mRemove = useMutation({ mutationFn: () => api.post(`/api/v1/admin/users/${assign.userId}/roles/remove`, { roleId: assign.roleId }), onSuccess: () => { ok('Role removed.'); qc.invalidateQueries({ queryKey: ['admin-users'] }); }, onError: bad });
   const runUser = async (label: string, path: string) => { if (busy) return; setBusy(label); try { await api.post(path, {}); ok(label + ' succeeded.'); qc.invalidateQueries({ queryKey: ['admin-users'] }); } catch (e) { bad(e); } finally { setBusy(null);} };
@@ -120,10 +120,11 @@ export function AdminUsersPage() {
           <div style={{ fontWeight: 600, marginBottom: 12 }}>Invite user</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12 }}>
             <label className="field"><span className="field-label">Email *</span><input className="input" type="email" value={invite.email} onChange={e => setInvite({ ...invite, email: e.target.value })} /></label>
+            <label className="field"><span className="field-label">Display name *</span><input className="input" value={invite.displayName} onChange={e => setInvite({ ...invite, displayName: e.target.value })} /></label>
             <LookupSelect label="Role" required value={invite.roleId} onChange={v => setInvite({ ...invite, roleId: v })} path="/api/v1/admin/roles" getOption={(r: any) => ({ value: r.id, label: r.name })} />
           </div>
           <div style={{ marginTop: 12, display:'flex', gap:8, flexWrap:'wrap', alignItems:'end' }}>
-            <button className="btn btn-primary" disabled={mInvite.isPending || !invite.email || !invite.roleId || !hasPermission('users.manage')} onClick={() => mInvite.mutate()}>{mInvite.isPending ? 'Inviting…' : 'Create invitation'}</button>
+            <button className="btn btn-primary" disabled={mInvite.isPending || !invite.email || !invite.displayName.trim() || !invite.roleId || !hasPermission('users.manage')} onClick={() => mInvite.mutate()}>{mInvite.isPending ? 'Inviting…' : 'Create invitation'}</button>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px,1fr) auto', gap: 12, marginTop: 12, alignItems:'end' }}>
             <LookupSelect label="Invitation to revoke" value={revokeInvId} onChange={setRevokeInvId} path="/api/v1/admin/invitations" getOption={(i: any) => ({ value: i.id, label: i.email, hint: i.status })} />

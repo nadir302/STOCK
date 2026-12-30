@@ -9,7 +9,7 @@ import { IdempotencyKey } from '../common/idempotency.js';
 import { AdminService } from './admin.service.js';
 import { IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 
-class InviteUserDto { @IsString() @MaxLength(320) email!: string; @IsString() @MaxLength(160) displayName!: string; }
+class InviteUserDto { @IsString() @MaxLength(320) email!: string; @IsString() @MaxLength(160) displayName!: string; @IsOptional() @IsUUID() roleId?: string; }
 class AcceptInvitationDto { @IsString() @MaxLength(100) organizationSlug!: string; @IsString() @MaxLength(500) token!: string; @IsString() @MinLength(8) @MaxLength(200) password!: string; }
 class CreateRoleDto { @IsString() @MaxLength(64) code!: string; @IsString() @MaxLength(120) name!: string; @IsOptional() @IsString() @MaxLength(500) description?: string; }
 class UpdateRoleDto { @IsString() @MaxLength(120) name!: string; @IsOptional() @IsString() @MaxLength(500) description?: string; }

@@ -41,22 +41,23 @@ export class AdminService {
   async inviteUser(user: RequestUser, body: any, idempotencyKey: string) {
     const email = requiredString(body?.email, 'email', 320).toLowerCase();
     const displayName = requiredString(body?.displayName, 'displayName', 160);
+    const roleId = body?.roleId ? requiredUuid(body.roleId, 'roleId') : null;
     const token = randomBytes(32).toString('hex');
     const tokenHash = hashToken(token);
     const expiresAt = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
-    const ph = hashPayload({ email, displayName });
+    const ph = hashPayload({ email, displayName, roleId });
     try {
       const r = await this.prisma.$queryRaw<Array<{ id: string }>>`
         SELECT public."admin_invite_user"(${user.organizationId}::uuid, ${user.userId}::uuid, ${'admin.invite_user'}::text, ${idempotencyKey}::text, ${ph}::text,
-          ${email}::text, ${displayName}::text, ${tokenHash}::text, ${expiresAt}::timestamptz) AS id`;
-      return { id: r[0]?.id, token, expiresAt, idempotencyKey };
+          ${email}::text, ${displayName}::text, ${tokenHash}::text, ${expiresAt}::timestamptz, ${roleId}::uuid) AS id`;
+      return { id: r[0]?.id, roleId, token, expiresAt, idempotencyKey };
     } catch (e) { mapDbError(e); }
   }
 
   async listInvitations(user: RequestUser) {
     try {
       return await this.prisma.$queryRaw<Array<Record<string, unknown>>>`
-        SELECT i."id", i."email", i."displayName", i."status"::text AS "status", i."invitedByUserId", i."expiresAt", i."acceptedAt", i."revokedAt", i."createdAt"
+        SELECT i."id", i."email", i."displayName", i."status"::text AS "status", i."invitedByUserId", i."roleId", i."expiresAt", i."acceptedAt", i."revokedAt", i."createdAt"
         FROM "UserInvitation" i WHERE i."organizationId"=${user.organizationId}::uuid ORDER BY i."createdAt" DESC`;
     } catch (e) { mapDbError(e); }
   }

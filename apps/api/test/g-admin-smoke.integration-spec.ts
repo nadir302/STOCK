@@ -21,7 +21,7 @@ describe('Slice G admin smoke', () => {
   let token=''; let tokenNoAudit=''; let org:any; let orgB:any; let tokenB='';
   beforeAll(async()=>{ owner=createOwnerPool(); const m=await Test.createTestingModule({imports:[AppModule]}).compile(); app=m.createNestApplication(); await configureApp(app); await app.init();
     org=await createOrganization(owner); orgB=await createOrganization(owner);
-    const a=await makeUser(org.id,['users.read','users.manage','roles.read','roles.manage','audit.read']);
+    const a=await makeUser(org.id,['users.read','users.manage','roles.read','roles.manage','audit.read','products.read']);
     const b=await makeUser(orgB.id,['users.read','users.manage','roles.read','roles.manage','audit.read']);
     const noAudit=await makeUser(org.id,['users.read','roles.read']);
     token=await login(org.slug,a.email); tokenB=await login(orgB.slug,b.email);
