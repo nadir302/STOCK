@@ -4,9 +4,13 @@
  * localhost:5433/stockflow_test ONLY. Re-runnable: resets the demo password
  * and replaces each demo user's role assignment with its intended role.
  *
- * Usage:
+ * Usage (PowerShell):
+ *   $env:ROLE_DEMO_PASSWORD='choose-a-strong-password'
  *   node apps/api/scripts/seed-role-demo-users.mjs --slug=hakim123
- *   $env:ROLE_DEMO_PASSWORD='...'; node apps/api/scripts/seed-role-demo-users.mjs --slug=hakim123
+ *
+ * Safety:
+ * - ROLE_DEMO_PASSWORD is required (no default).
+ * - Refuses any database other than localhost:5433/stockflow_test.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,9 +34,9 @@ if (!slug) {
   process.exit(2);
 }
 
-const password = process.env.ROLE_DEMO_PASSWORD || 'RolePass123!';
+const password = process.env.ROLE_DEMO_PASSWORD || '';
 if (password.length < 8 || password.length > 200) {
-  console.error('ROLE_DEMO_PASSWORD must be 8..200 characters.');
+  console.error('ROLE_DEMO_PASSWORD is required and must be 8..200 characters.');
   process.exit(2);
 }
 
@@ -104,7 +108,7 @@ try {
     );
     console.log(`ok ${spec.code.padEnd(20)} ${email}`);
   }
-  console.log(`DONE ${ROLE_USERS.length} users. Temporary password: ${password}`);
+  console.log(`DONE ${ROLE_USERS.length} users. Password was set from ROLE_DEMO_PASSWORD (not printed).`);
 } finally {
   await client.end();
 }
