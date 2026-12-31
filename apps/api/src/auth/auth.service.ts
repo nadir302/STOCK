@@ -5,6 +5,7 @@ import type { RequestUser } from './auth.types.js';
 import { AuthTokenService } from './auth-token.service.js';
 import { AppError } from '../common/errors.js';
 import { hashPassword } from '../access/password.js';
+import { WORKSPACE_ROLE_TEMPLATES } from '../access/workspace-roles.js';
 import { mapDbError } from '../common/db-error.js';
 
 @Injectable()
@@ -86,6 +87,25 @@ export class AuthService {
             roleId: role.id,
           },
         });
+        for (const template of WORKSPACE_ROLE_TEMPLATES) {
+          const workspaceRole = await tx.role.create({
+            data: {
+              organizationId: organization.id,
+              code: template.code,
+              name: template.name,
+              description: template.description,
+              isSystemRole: false,
+            },
+          });
+          await tx.rolePermission.createMany({
+            data: template.permissions.map((permissionCode) => ({
+              organizationId: organization.id,
+              roleId: workspaceRole.id,
+              permissionCode,
+            })),
+            skipDuplicates: true,
+          });
+        }
       });
     } catch (error) {
       mapDbError(error);

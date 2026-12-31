@@ -5,6 +5,7 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
+import { WORKSPACE_ROLE_TEMPLATES } from '../src/access/workspace-roles.js';
 import { createOwnerPool, shortId, uniqueSlug } from './helpers/db.js';
 import type { Pool } from 'pg';
 
@@ -94,6 +95,27 @@ describe('Auth self-service registration (integration)', () => {
       [org.id, role.id],
     )).rows[0].count;
     expect(rolePermCount).toBe(catalogCount);
+
+    const roleCodes = (await owner.query(
+      'SELECT code FROM "Role" WHERE "organizationId" = $1 ORDER BY code',
+      [org.id],
+    )).rows.map((row: { code: string }) => row.code);
+    expect(roleCodes).toEqual([
+      ...WORKSPACE_ROLE_TEMPLATES.map((template) => template.code),
+      'ORG_ADMIN',
+    ].sort());
+    for (const template of WORKSPACE_ROLE_TEMPLATES) {
+      const workspaceRole = (await owner.query(
+        'SELECT id, "isSystemRole" FROM "Role" WHERE "organizationId" = $1 AND code = $2',
+        [org.id, template.code],
+      )).rows[0];
+      expect(workspaceRole?.isSystemRole).toBe(false);
+      const count = (await owner.query(
+        'SELECT COUNT(*)::int AS count FROM "RolePermission" WHERE "organizationId" = $1 AND "roleId" = $2',
+        [org.id, workspaceRole.id],
+      )).rows[0].count;
+      expect(count).toBe(template.permissions.length);
+    }
 
     const me = await request(app.getHttpServer())
       .get('/api/v1/auth/me')

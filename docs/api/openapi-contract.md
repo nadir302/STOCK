@@ -3,7 +3,7 @@
 ## Base
 - Prefix: `/api/v1`
 - Auth: Bearer JWT (`Authorization: Bearer <token>`) from `POST /api/v1/auth/login`.
-- Self-service registration: `POST /api/v1/auth/register` (public, rate-limited, no idempotency key) creates a new organization with its `ORG_ADMIN` user and returns the same session payload as login.
+- Self-service registration: `POST /api/v1/auth/register` (public, rate-limited, no idempotency key) creates a new organization with its `ORG_ADMIN` user, the 7 default workspace roles (`MANAGER`, `MAGASINIER`, `ACHETEUR`, `COMMERCIAL`, `PRODUCTION_QUALITE`, `VIEWER`, `INVOICE_APPROVER`), and returns the same session payload as login.
 - Content-Type: JSON.
 
 ## Request ID

@@ -8,7 +8,7 @@ Regenerate with `cd apps/api && node scripts/generate-openapi.mjs`; drift test `
 
 - Base path: `/api/v1`; JSON request/response.
 - `Authorization: Bearer <JWT>` from `POST /api/v1/auth/login`.
-- Public/unauthenticated routes: `GET /api/v1/health`, `POST /api/v1/auth/login` (rate-limited; 429 + `Retry-After` on throttle), `POST /api/v1/auth/register` (self-service registration: creates a new organization, its `ORG_ADMIN` role and an active user, then returns a login session; rate-limited; no idempotency-key), `POST /api/v1/admin/invitations/accept` (token-based invitation acceptance; idempotency-key required).
+- Public/unauthenticated routes: `GET /api/v1/health`, `POST /api/v1/auth/login` (rate-limited; 429 + `Retry-After` on throttle), `POST /api/v1/auth/register` (self-service registration: creates a new organization, its `ORG_ADMIN` role, the 7 default workspace roles (`MANAGER`, `MAGASINIER`, `ACHETEUR`, `COMMERCIAL`, `PRODUCTION_QUALITE`, `VIEWER`, `INVOICE_APPROVER`) and an active user, then returns a login session; rate-limited; no idempotency-key), `POST /api/v1/admin/invitations/accept` (token-based invitation acceptance; idempotency-key required).
 - Authenticated self routes: `GET /api/v1/auth/me`, `POST /api/v1/auth/logout`.
 - Business/admin routes require `AuthGuard` + `PermissionsGuard` with catalog permission codes (see OpenAPI / route metadata).
 
