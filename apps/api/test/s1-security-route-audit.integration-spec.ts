@@ -34,7 +34,7 @@ describe('Phase 1D route security metadata audit', () => {
     InventoryController, ManufacturingController, SupplyChainController,
     TransportationController, ForecastsController, ScanController, AssistantController, InvoicesController,
   ];
-  const publicRoutes = new Set(['GET /api/v1/health', 'POST /api/v1/auth/login']);
+  const publicRoutes = new Set(['GET /api/v1/health', 'POST /api/v1/auth/login', 'POST /api/v1/auth/register']);
   const selfRoutes = new Set(['GET /api/v1/auth/me', 'POST /api/v1/auth/logout']);
   // Scan resolve enforces entity-specific read permissions in service (product/warehouse scope depends on target type).
   const servicePermissionRoutes = new Set(['POST /api/v1/scan/resolve']);

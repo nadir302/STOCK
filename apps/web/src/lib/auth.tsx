@@ -6,6 +6,7 @@ type AuthState = {
   token: string | null;
   loading: boolean;
   login: (input: { organizationSlug: string; email: string; password: string }) => Promise<void>;
+  register: (input: { organizationName: string; organizationSlug: string; displayName: string; email: string; password: string }) => Promise<void>;
   logout: () => Promise<void>;
   hasPermission: (perm: string) => boolean;
   hasAnyPermission: (...perms: string[]) => boolean;
@@ -35,6 +36,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     loading,
     async login(input) {
       const res = await api.post<LoginResponse>('/api/v1/auth/login', input);
+      storeSession(res.accessToken, res.user);
+      setToken(res.accessToken);
+      setUser(res.user);
+    },
+    async register(input) {
+      const res = await api.post<LoginResponse>('/api/v1/auth/register', input);
       storeSession(res.accessToken, res.user);
       setToken(res.accessToken);
       setUser(res.user);

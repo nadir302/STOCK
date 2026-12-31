@@ -84,7 +84,7 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
   if (token) headers['Authorization'] = `Bearer ${token}`;
   const method = (opts.method ?? (opts.body !== undefined ? 'POST' : 'GET')).toUpperCase();
   const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
-  if (isMutation && opts.idempotent !== false && !path.startsWith('/api/v1/auth/login') && !path.startsWith('/api/v1/auth/logout')) {
+  if (isMutation && opts.idempotent !== false && !path.startsWith('/api/v1/auth/login') && !path.startsWith('/api/v1/auth/logout') && !path.startsWith('/api/v1/auth/register')) {
     headers['Idempotency-Key'] = makeIdempotencyKey();
   }
 

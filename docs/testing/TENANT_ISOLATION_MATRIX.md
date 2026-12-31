@@ -1,7 +1,7 @@
 # Tenant Isolation Matrix (operation-level classification)
 
 ## Source / evidence (actual)
-- OpenAPI source of truth: `docs/api/openapi.json` (**163 operations**).
+- OpenAPI source of truth: `docs/api/openapi.json` (**187 operations**).
 - Fresh full backend integration (this pass, stockflow_test verified): **55 suites / 875 tests PASS, exit 0** (`pnpm test:integration`).
 - Targeted security/inventory integration (this pass, stockflow_test verified): **4 suites / 494 tests PASS** including `s2-runtime-security-matrix.integration-spec.ts`.
 - `s2-runtime-security-matrix.integration-spec.ts` collects Nest controller routes and asserts **missing/extra cases == 0, routeCount == caseCount**; it runs per-route 401 (unauth), 403 (missing permission) where applicable, and cross-tenant/resource-scope checks (path-resource/body-resource => expect 404/403/no leak; list => no foreign records; no-resource/public/self handled explicitly).
@@ -10,7 +10,7 @@
 - DB safety: only `stockflow_test` used for DB-touching operations; DB name verified before runs.
 
 ## Honesty boundary
-- All 163 OpenAPI operations are classified and mapped to S2 per-route runtime coverage + domain integration evidence.
+- All 187 OpenAPI operations are classified and mapped to S2 per-route runtime coverage + domain integration evidence.
 - **This is strong sampled/systematic route-level evidence, not a claim of exhaustive business-side-effect proof for every possible body-field/nested-ID combination.** S2 validates route-level auth/permission/tenant-resource isolation patterns; domain integration suites validate business invariants for representative flows.
 - No endpoints/contracts/permissions invented.
 
@@ -93,6 +93,7 @@
 | PASS (runtime sampled per-route; see limits) | POST | `/api/v1/inventory/transfer-discrepancies/cancel` | inventory | yes | cancel | no | possible | S2 runtime matrix (per-route 401/403/cross-tenant-or-scope case; routeCount==caseCount) + full integration suite PASS |
 | PASS (runtime sampled per-route; see limits) | POST | `/api/v1/inventory/transfer-discrepancies/resolve` | inventory | yes | mutation | no | possible | S2 runtime matrix (per-route 401/403/cross-tenant-or-scope case; routeCount==caseCount) + full integration suite PASS |
 | PASS (runtime sampled per-route; see limits) | POST | `/api/v1/inventory/transfer-groups/reverse` | inventory | yes | reverse | no | possible | S2 runtime matrix (per-route 401/403/cross-tenant-or-scope case; routeCount==caseCount) + full integration suite PASS |
+| PASS (runtime/public) | POST | `/api/v1/auth/register` | auth | public | create | no | possible | `auth-register.integration-spec.ts` (new org + ORG_ADMIN provisioning, duplicate/validation errors, login/me) + S2 runtime matrix + full integration suite PASS |
 | PASS (runtime/public) | POST | `/api/v1/admin/invitations/accept` | invitation-accept | public | create | no | possible | S2 runtime matrix (per-route 401/403/cross-tenant-or-scope case; routeCount==caseCount) + full integration suite PASS |
 | PASS (runtime sampled per-route; see limits) | GET | `/api/v1/manufacturing/boms` | manufacturing | yes | read/list | no | n/a | S2 runtime matrix (per-route 401/403/cross-tenant-or-scope case; routeCount==caseCount) + full integration suite PASS |
 | PASS (runtime sampled per-route; see limits) | POST | `/api/v1/manufacturing/boms` | manufacturing | yes | create | no | possible | S2 runtime matrix (per-route 401/403/cross-tenant-or-scope case; routeCount==caseCount) + full integration suite PASS |

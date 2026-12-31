@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { ApiError } from '../lib/api';
 
@@ -56,7 +56,10 @@ export function LoginPage() {
             {loading ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
-        <div className="login-note">Access is controlled by your organization administrator. Contact your admin if you need an invitation.</div>
+        <div className="login-note">
+          Access is controlled by your organization administrator. Contact your admin if you need an invitation.
+          <div style={{marginTop:8}}>New to StockFlow? <Link to="/register">Create an account</Link></div>
+        </div>
       </div>
       <style>{`
         .login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg);}

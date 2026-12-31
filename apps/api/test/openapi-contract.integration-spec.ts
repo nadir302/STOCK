@@ -217,6 +217,12 @@ describe('Phase 1B OpenAPI contract drift', () => {
     expect(login.responses['429']).toBeDefined();
     expect(login.requestBody.content['application/json'].schema.$ref).toBe('#/components/schemas/LoginDto');
 
+    const register = spec.paths['/api/v1/auth/register'].post;
+    expect(register.security).toEqual([]);
+    expect(register.responses['201']).toBeDefined();
+    expect(register.responses['429']).toBeDefined();
+    expect(register.requestBody.content['application/json'].schema.$ref).toBe('#/components/schemas/RegisterDto');
+
     const health = spec.paths['/api/v1/health'].get;
     expect(health.security).toEqual([]);
 

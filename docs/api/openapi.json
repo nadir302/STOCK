@@ -2318,6 +2318,44 @@
         ],
         "additionalProperties": false
       },
+      "RegisterDto": {
+        "type": "object",
+        "properties": {
+          "organizationName": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 2
+          },
+          "organizationSlug": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 2,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "displayName": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 8
+          }
+        },
+        "required": [
+          "organizationName",
+          "organizationSlug",
+          "displayName",
+          "email",
+          "password"
+        ],
+        "additionalProperties": false
+      },
       "RejectSupplierInvoiceDto": {
         "type": "object",
         "properties": {
@@ -3007,7 +3045,7 @@
           "admin"
         ],
         "x-required-permissions": [
-          "users.read"
+          "audit.read"
         ],
         "responses": {
           "200": {
@@ -5141,6 +5179,57 @@
             "bearerAuth": []
           }
         ]
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "operationId": "post_auth_register",
+        "tags": [
+          "auth"
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterDto"
+              }
+            }
+          }
+        },
+        "security": []
       }
     },
     "/api/v1/categories": {

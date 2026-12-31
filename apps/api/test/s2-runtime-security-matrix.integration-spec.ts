@@ -43,7 +43,7 @@ import { InvitationAcceptController } from '../src/admin/invitation-accept.contr
 import { TransportationController } from '../src/transportation/transportation.controller.js';
 
 type RouteMeta = { method: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE'; path: string; key: string; permissions: string[]; public: boolean; self: boolean };
-const PUBLIC = new Set(['GET /api/v1/health', 'POST /api/v1/auth/login', 'POST /api/v1/admin/invitations/accept']);
+const PUBLIC = new Set(['GET /api/v1/health', 'POST /api/v1/auth/login', 'POST /api/v1/auth/register', 'POST /api/v1/admin/invitations/accept']);
 const SELF = new Set(['GET /api/v1/auth/me', 'POST /api/v1/auth/logout']);
 
 function collectRoutes(): RouteMeta[] {
@@ -301,6 +301,7 @@ describe('Slice A exhaustive runtime security matrix', () => {
     // Auth / health
     c.push({ key: 'GET /api/v1/health', crossTenant: 'public', make: () => ({ method: 'GET', path: '/api/v1/health' }) });
     c.push({ key: 'POST /api/v1/auth/login', crossTenant: 'public', make: () => ({ method: 'POST', path: '/api/v1/auth/login', body: { organizationSlug: 'x', email: 'x@example.test', password: 'x' } }) });
+    c.push({ key: 'POST /api/v1/auth/register', crossTenant: 'public', make: () => ({ method: 'POST', path: '/api/v1/auth/register', body: { organizationName: '', organizationSlug: 'x', displayName: '', email: 'not-an-email', password: 'short' } }) });
     c.push({ key: 'GET /api/v1/auth/me', crossTenant: 'self', make: () => ({ method: 'GET', path: '/api/v1/auth/me' }) });
     c.push({ key: 'POST /api/v1/auth/logout', crossTenant: 'self', make: () => ({ method: 'POST', path: '/api/v1/auth/logout', body: {}, idempotent: false }) });
 

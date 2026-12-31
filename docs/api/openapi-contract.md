@@ -3,6 +3,7 @@
 ## Base
 - Prefix: `/api/v1`
 - Auth: Bearer JWT (`Authorization: Bearer <token>`) from `POST /api/v1/auth/login`.
+- Self-service registration: `POST /api/v1/auth/register` (public, rate-limited, no idempotency key) creates a new organization with its `ORG_ADMIN` user and returns the same session payload as login.
 - Content-Type: JSON.
 
 ## Request ID
@@ -33,7 +34,7 @@ All errors return:
 - Same key + same payload: replay/return recorded result (endpoint-specific).
 - Same key + different payload: `409 IDEMPOTENCY_PAYLOAD_MISMATCH`.
 - Same key + different actor: `409 IDEMPOTENCY_ACTOR_MISMATCH`.
-- Login/logout are not idempotency-key domain commands.
+- Login/logout/register are not idempotency-key domain commands.
 
 ## Pagination
 - Cursor-based list endpoints (inventory balances/movements/reservations, manufacturing boms/orders, supply-chain list endpoints) return:
@@ -45,7 +46,7 @@ All errors return:
 - Catalog/warehouse simple list endpoints (`GET /units`, `/categories`, `/products`, `/warehouses`, `/locations`) still return raw arrays. Consumer audit (2026-12-21): `apps/web` contains only package/README placeholder files and no in-repo API consumers; existing backend tests create catalog/warehouse records but do not assert a paged envelope. Decision: keep raw arrays to avoid a silent breaking contract change; pagination envelope for these routes remains a pending product decision.
 
 ## Machine-readable specification
-- OpenAPI 3.0.3: `docs/api/openapi.json` (81 operations, 50 DTO schemas, generated from controller/DTO metadata).
+- OpenAPI 3.0.3: `docs/api/openapi.json` (187 operations, 107 DTO schemas, generated from controller/DTO metadata).
 - Regenerate from `apps/api`: `node scripts/generate-openapi.mjs` (or `pnpm openapi:generate`).
 - Drift guard: `apps/api/test/openapi-contract.integration-spec.ts` compares spec paths/methods against registered NestJS routes and checks key DTO/idempotency/auth metadata.
 

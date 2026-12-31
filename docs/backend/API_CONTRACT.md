@@ -1,14 +1,14 @@
 # StockFlow 360 - Backend API Contract
 
 **Date:** 2026-12-22 (reconciled through Slice E)  
-**Canonical machine-readable spec:** `docs/api/openapi.json` (OpenAPI 3.0.3, **147 operations, 76 component schemas**).  
+**Canonical machine-readable spec:** `docs/api/openapi.json` (OpenAPI 3.0.3, **187 operations, 107 component schemas**).  
 Regenerate with `cd apps/api && node scripts/generate-openapi.mjs`; drift test `apps/api/test/openapi-contract.integration-spec.ts` asserts the spec matches registered NestJS route metadata.
 
 ## Base & authentication
 
 - Base path: `/api/v1`; JSON request/response.
 - `Authorization: Bearer <JWT>` from `POST /api/v1/auth/login`.
-- Public/unauthenticated routes: `GET /api/v1/health`, `POST /api/v1/auth/login` (rate-limited; 429 + `Retry-After` on throttle), `POST /api/v1/admin/invitations/accept` (token-based invitation acceptance; idempotency-key required).
+- Public/unauthenticated routes: `GET /api/v1/health`, `POST /api/v1/auth/login` (rate-limited; 429 + `Retry-After` on throttle), `POST /api/v1/auth/register` (self-service registration: creates a new organization, its `ORG_ADMIN` role and an active user, then returns a login session; rate-limited; no idempotency-key), `POST /api/v1/admin/invitations/accept` (token-based invitation acceptance; idempotency-key required).
 - Authenticated self routes: `GET /api/v1/auth/me`, `POST /api/v1/auth/logout`.
 - Business/admin routes require `AuthGuard` + `PermissionsGuard` with catalog permission codes (see OpenAPI / route metadata).
 
@@ -17,7 +17,7 @@ Regenerate with `cd apps/api && node scripts/generate-openapi.mjs`; drift test `
 | Header | Direction | Rule |
 |---|---|---|
 | `Authorization: Bearer <token>` | Request | Required on protected routes. Invalid/revoked/inactive token => `401` (`INVALID_TOKEN`/`UNAUTHORIZED`). |
-| `Idempotency-Key` | Request | Required on business mutating POST endpoints (except `/auth/login`, `/auth/logout`). Value: `1..128` chars `[A-Za-z0-9:_\-.]`. Missing => `400 IDEMPOTENCY_KEY_REQUIRED`; invalid => `400 IDEMPOTENCY_KEY_INVALID`. |
+| `Idempotency-Key` | Request | Required on business mutating POST endpoints (except `/auth/login`, `/auth/logout`, `/auth/register`). Value: `1..128` chars `[A-Za-z0-9:_\-.]`. Missing => `400 IDEMPOTENCY_KEY_REQUIRED`; invalid => `400 IDEMPOTENCY_KEY_INVALID`. |
 | `X-Request-Id` | Response | Server-generated UUID on every response; client-supplied value is ignored/not trusted. |
 | `Retry-After` | Response | Present on `429 RATE_LIMITED` (login throttle). |
 
@@ -61,12 +61,12 @@ Regenerate with `cd apps/api && node scripts/generate-openapi.mjs`; drift test `
 - Same key + different actor => `409 IDEMPOTENCY_ACTOR_MISMATCH`.
 - Failed validation/business transaction rolls back claim (key not burned). See `docs/backend/IDEMPOTENCY_AUDIT.md`.
 
-## Endpoint inventory (163 routes)
+## Endpoint inventory (187 routes)
 
 | Group | Count | Routes (summary) |
 |---|---:|---|
 | Health | 1 | `GET /health` |
-| Auth | 3 | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` |
+| Auth | 4 | `POST /auth/login`, `POST /auth/register`, `POST /auth/logout`, `GET /auth/me` |
 | Admin (tenant-scoped) | 16 | audit-logs, invitations list/revoke, roles list/create/update/delete/permissions grant-revoke, users list/get/invite/deactivate/reactivate/roles assign-remove |
 | Invitation accept | 1 | `POST /admin/invitations/accept` |
 | Catalog | 11 | units/categories/products create+list(+update where implemented), product get/archive/update |
@@ -79,4 +79,4 @@ Regenerate with `cd apps/api && node scripts/generate-openapi.mjs`; drift test `
 | Transfers | 8 | transfer-orders list/create/get/lines/approve/cancel/dispatch/receive |
 | Transportation / delivery | 16 | `GET/POST /transportation/vehicles`, `GET /transportation/vehicles/:id`, `POST /transportation/vehicles/:id/update`, `GET/POST /transportation/drivers`, `GET /transportation/drivers/:id`, `POST /transportation/drivers/:id/update`, `GET/POST /transportation/shipments`, `GET /transportation/shipments/:id`, `POST /transportation/shipments/:id/dispatch`, `POST .../report-exception`, `POST .../resolve-exception`, `POST .../confirm-delivery`, `POST .../cancel` (`transportation.read/manage_fleet/manage_shipment/confirm_delivery`; mutating routes idempotent) |
 
-Total: **163** operations. For exact method/path/request/response schemas, use `docs/api/openapi.json` (authoritative).
+Total: **187** operations. For exact method/path/request/response schemas, use `docs/api/openapi.json` (authoritative).

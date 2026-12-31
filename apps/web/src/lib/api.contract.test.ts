@@ -33,6 +33,14 @@ describe('api client contract behavior', () => {
     expect(headers['Idempotency-Key']).toBeUndefined();
   });
 
+  it('does not add Idempotency-Key for register', async () => {
+    let captured: RequestInit | undefined;
+    globalThis.fetch = vi.fn(async (_url: any, init?: RequestInit) => { captured = init; return jsonResponse({ token: 'x' }); }) as any;
+    await api.post('/api/v1/auth/register', { organizationName:'Org', organizationSlug:'org', displayName:'A', email:'a@b.com', password:'password123' });
+    const headers = (captured?.headers as Record<string, string>);
+    expect(headers['Idempotency-Key']).toBeUndefined();
+  });
+
   it('clears session on 401 ApiError', async () => {
     localStorage.setItem('stockflow_access_token', 't1');
     localStorage.setItem('stockflow_user', JSON.stringify({ id: 'u1' }));
