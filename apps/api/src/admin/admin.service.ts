@@ -104,7 +104,22 @@ export class AdminService {
   async listRoles(user: RequestUser) {
     try {
       const roles = await this.prisma.$queryRaw<Array<Record<string, unknown>>>`SELECT r."id", r."code", r."name", r."description", r."isSystemRole", r."createdAt" FROM "Role" r WHERE r."organizationId"=${user.organizationId}::uuid ORDER BY r."code" ASC`;
-      return roles;
+      const rolePermissions = await this.prisma.$queryRaw<Array<{ roleId: string; permissionCode: string }>>`
+        SELECT rp."roleId", rp."permissionCode"
+        FROM "RolePermission" rp
+        WHERE rp."organizationId" = ${user.organizationId}::uuid
+        ORDER BY rp."permissionCode" ASC
+      `;
+      const permissionsByRole = new Map<string, string[]>();
+      for (const row of rolePermissions) {
+        const list = permissionsByRole.get(row.roleId) ?? [];
+        list.push(row.permissionCode);
+        permissionsByRole.set(row.roleId, list);
+      }
+      return roles.map((role) => ({
+        ...role,
+        permissions: permissionsByRole.get(String(role.id)) ?? [],
+      }));
     } catch (e) { mapDbError(e); }
   }
   async createRole(user: RequestUser, body: any, idempotencyKey: string) {

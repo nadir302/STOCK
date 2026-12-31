@@ -3,9 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { LookupSelect } from '../components/LookupSelect';
+import { RoleTaskMatrix } from '../components/RoleTaskMatrix';
 
 type User = { id: string; email: string; firstName?: string | null; lastName?: string | null; status: string };
-type Role = { id: string; code?: string; name: string; description?: string | null; isSystemRole?: boolean };
+type Role = { id: string; code?: string; name: string; description?: string | null; isSystemRole?: boolean; permissions?: string[] };
 type Invitation = { id: string; email: string; status: string; roleId?: string; expiresAt?: string };
 
 export function AdminUsersPage() {
@@ -79,6 +80,7 @@ export function AdminUsersPage() {
       </div>}
 
       {tab === 'Roles' && <div style={{ display: 'grid', gap: 16 }}>
+        <RoleTaskMatrix roles={roles} />
         <div className="card card-pad">
           <div style={{ fontWeight: 600, marginBottom: 12 }}>Create / update role & permissions</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12, marginBottom: 12 }}>

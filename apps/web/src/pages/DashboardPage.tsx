@@ -3,6 +3,7 @@ import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { Package, AlertTriangle, ArrowLeftRight, DollarSign } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { MyTasks } from '../components/MyTasks';
 
 function Stat({ label, value, sub, icon: Icon }: { label: string; value: string; sub: string; icon: any }) {
   return (
@@ -41,6 +42,8 @@ export function DashboardPage() {
         </div>
         <div style={{fontSize:12,color:'var(--text-muted)'}}>Live data · tenant scoped</div>
       </div>
+
+      <MyTasks permissions={user?.permissions ?? []} />
 
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:16,marginBottom:20}}>
         <Stat label="Products" value={canProducts ? String(productCount) : 'No access'} sub={canProducts ? 'In product catalog' : 'products.read required'} icon={Package} />

@@ -54,6 +54,11 @@ describe('Slice G admin smoke', () => {
     expect(role.status).toBe(201);
     const grant = await post(`/api/v1/admin/roles/${role.body.id}/permissions/grant`, token, { permissionCode: 'products.read' });
     expect(grant.status).toBe(201);
+    const rolesList = await api().get('/api/v1/admin/roles').set(auth(token));
+    expect(rolesList.status).toBe(200);
+    const listedRole = (rolesList.body as any[]).find((r) => r.id === role.body.id);
+    expect(Array.isArray(listedRole?.permissions)).toBe(true);
+    expect(listedRole.permissions).toContain('products.read');
     // create a user via invitation+accept
     const invite = await post('/api/v1/admin/users/invite', token, { email: `inv-${Date.now()}@example.test`, displayName: 'Invited' });
     expect(invite.status).toBe(201);
